@@ -1201,7 +1201,7 @@ function renderCvEdit(cv) {
     <div class="tag">Your CV, line by line</div>
     <p class="muted" style="margin:6px 0 10px">Each line says where it came from. Click any line to change it, or press &times; to remove it. Changes are saved as you go and the preview below updates.</p>
     <p class="small" style="margin:0 0 4px;font-weight:700">The line under your name</p>
-    ${lineHtml("header.targetRole", (cv.header && cv.header.targetRole) || "", "you", "The line under your name").replace(/<button[\s\S]*?<\/button>/, "")}
+    ${lineHtml("header.targetRole", (cv.header && cv.header.targetRole) || "", cv.headlineSource || "cv", "The line under your name").replace(/<button[\s\S]*?<\/button>/, "")}
     <p class="small" style="margin:12px 0 4px;font-weight:700">Opening paragraph</p>
     ${lineHtml("personalStatement", cv.personalStatement || "", cv.statementBy === "you" ? "you" : "written", "Opening paragraph").replace(/<button[\s\S]*?<\/button>/, "")}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Key skills</p>${skills}

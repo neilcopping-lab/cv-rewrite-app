@@ -412,7 +412,7 @@ app.post("/api/draft/edit", (req, res) => {
   const cv = st.cv;
   const p = path.split(".");
   const markYou = (arr, i) => { if (arr) arr[i] = "you"; };
-  if (p[0] === "header") { cv.header.targetRole = value; st.headline = value || null; }
+  if (p[0] === "header") { cv.header.targetRole = value; cv.headlineSource = "you"; st.headline = value || null; }
   else if (p[0] === "personalStatement") { cv.personalStatement = value; cv.statementBy = "you"; }
   else if (p[0] === "experience") {
     const r = cv.experience[+p[1]]; if (!r) return res.status(400).json({ error: "We couldn't find that role." });
@@ -694,15 +694,21 @@ async function writeAndCheck(st) {
   st.sot = sot;
   let cv = written;
   st.matchReport = matchReport.build(cv, st.gaps);
+  const sentencesBefore = readability.sentences(cv.personalStatement).length;
   const fab = await fabrication.check(cv, st.sot);
   cv = fab.cleanedCV;
-  // If the honesty check had to take out the whole opening paragraph (it can
-  // happen when the rewrite reached for something they hadn't told us), check
-  // the first version and use that instead of leaving it blank.
-  if (String(cv.personalStatement || "").trim().length < 40 && written.statementFirst) {
+  // If the honesty check had to take sentences out of the opening paragraph
+  // (it happens when the rewrite after the hiring manager's read reached for
+  // something they hadn't told us), check the first version: if that one is
+  // clean, it goes on the CV instead of a thinned-out paragraph.
+  if (written.statementFirst && readability.sentences(cv.personalStatement).length < sentencesBefore) {
     try {
       const alt = await fabrication.check({ personalStatement: written.statementFirst, experience: [], skills: [], skillsMatch: [], interests: [], education: [] }, st.sot);
-      if (String(alt.cleanedCV.personalStatement || "").trim().length >= 40) cv.personalStatement = alt.cleanedCV.personalStatement;
+      if (alt.pass) {
+        cv.personalStatement = written.statementFirst;
+        // The questions about the dropped rewrite no longer apply.
+        cv.missing = (cv.missing || []).filter((m) => !fab.flags.some((f) => String(m.item || "").includes(String(f.text || f.value || "")) && /personalStatement|statement/i.test(String(f.location || ""))));
+      }
     } catch (_) {}
   }
   delete cv.statementFirst;
