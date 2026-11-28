@@ -425,6 +425,24 @@ function previewPdfHtml(id) {
 function previewDraft() {
   const box = $("#draftPreview");
   if (box) box.innerHTML = previewPdfHtml(STATE.designId || "modern-minimal");
+  pageNote(box, STATE.designId || "modern-minimal");
+}
+
+// How long is it? Counted from the same PDF as the preview, shown under it.
+async function pageNote(box, id) {
+  if (!box) return;
+  const tag = "pages-" + (box.id || "x");
+  let note = document.getElementById(tag);
+  if (!note) { note = document.createElement("p"); note.id = tag; note.className = "small"; note.setAttribute("role", "status"); note.style.margin = "8px 0 0"; box.insertAdjacentElement("afterend", note); }
+  note.textContent = "";
+  try {
+    const b = await (await fetch(`/api/preview-pdf?design=${encodeURIComponent(id)}&v=${STATE.previewV || 0}`, { credentials: "same-origin" })).arrayBuffer();
+    const n = (new TextDecoder("latin1").decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
+    if (!n) return;
+    note.innerHTML = n <= 3
+      ? `About <strong>${n} page${n > 1 ? "s" : ""}</strong> in this design.`
+      : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines below, or untick the skills-match page at step 4.`;
+  } catch (_) {}
 }
 
 // ── STEP 3 -> 4 ──
@@ -542,6 +560,7 @@ function livePreview() {
   api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ designId: STATE.designId }) }).catch(() => {});
   const box = $("#livePreview");
   if (box) box.innerHTML = previewPdfHtml(STATE.designId);
+  pageNote(box, STATE.designId);
 }
 
 // ── Accounts + credits ──
