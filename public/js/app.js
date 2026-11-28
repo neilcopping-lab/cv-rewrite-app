@@ -441,7 +441,7 @@ async function pageNote(box, id) {
     if (!n) return;
     note.innerHTML = n <= 3
       ? `About <strong>${n} page${n > 1 ? "s" : ""}</strong> in this design.`
-      : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines below, or untick the skills-match page at step 4.`;
+      : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines at step 3, or untick the skills-match page at step 4.`;
   } catch (_) {}
 }
 
