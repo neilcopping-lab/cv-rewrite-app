@@ -34,6 +34,9 @@ function bindStepTabs() {
     tab.style.cursor = "pointer";
     tab.addEventListener("click", async () => {
       const n = +tab.dataset.step;
+      // On step 3, the step 4 tab acts like "Choose a design" (and explains if
+      // there are flagged details still to sort).
+      if (n === 4 && $("#p3") && $("#p3").classList.contains("active") && $("#go3")) { $("#go3").click(); return; }
       if (!tab.classList.contains("done") && !tab.classList.contains("active")) return; // no skipping ahead
       if (n === 3) { await ensureDraft(); }
       showStep(n);
@@ -330,12 +333,9 @@ function renderDraft(j) {
     const rb = $("#resolveBtn"); if (rb) rb.onclick = resolveMissing;
     const la = $("#leaveAllBtn"); if (la) la.onclick = leaveAllAndContinue;
   }
-  // Block "Choose a design" until nothing is outstanding.
-  const go3 = $("#go3");
-  if (go3) {
-    go3.disabled = missing.length > 0;
-    go3.title = missing.length ? "Sort the flagged items above first" : "";
-  }
+  // Hold "Choose a design" until nothing is outstanding, and SAY why, right
+  // next to the button (a greyed-out button on its own left people stuck).
+  setDesignHold(missing.length);
   // review notes
   const rv = j.review || {};
   const notes = [];
@@ -380,7 +380,7 @@ async function leaveAllAndContinue() {
     STATE.cv = j.cv;
     $("#missingBox").innerHTML = "";
     $("#checkBanner").innerHTML = '<span>Ready. Pick a design and download.</span>';
-    const go3 = $("#go3"); if (go3) go3.disabled = false;
+    setDesignHold(0);
     await loadDesigns(); await refreshAccount(); showStep(4);
   } catch (e) { if (sr) busy(sr, false, "⚠ " + e.message); }
 }
@@ -417,36 +417,102 @@ $("#regen").onclick = async () => {
 // The preview now renders the SELECTED design's REAL PDF (same engine as the
 // download), so what you see is exactly what you get. A spinner shows until the
 // PDF loads; the ?v= busts the browser cache whenever a new CV is generated.
-function previewPdfHtml(id) {
-  const src = `/api/preview-pdf?design=${encodeURIComponent(id || "modern-minimal")}&v=${STATE.previewV || 0}#toolbar=0&navpanes=0&view=FitH`;
-  return `<div class="pvspin muted" style="padding:14px"><span class="spinner"></span> Rendering your exact CV…</div>` +
-    `<iframe title="CV preview" src="${src}" style="width:100%;height:900px;border:0;border-radius:6px;background:#fff" onload="var s=this.parentNode.querySelector('.pvspin'); if(s) s.remove();"></iframe>`;
-}
-function previewDraft() {
-  const box = $("#draftPreview");
-  if (box) box.innerHTML = previewPdfHtml(STATE.designId || "modern-minimal");
-  pageNote(box, STATE.designId || "modern-minimal");
+// Our server sometimes restarts (every time we publish an update, or if it
+// runs short of memory). For a few seconds it answers "502 Bad Gateway". These
+// helpers wait and try again quietly, and if it still won't answer, show a
+// plain message instead of Cloudflare's error page (29 Nov 2026).
+const SERVER_BUSY = "Our server is having a quick breather. Your CV is safe. Give it a minute, then press Try again.";
+function isBlip(status) { return [502, 503, 504, 520, 521, 522, 523, 524].includes(status); }
+async function fetchRetry(url, opts, onWait) {
+  const waits = [3000, 7000];
+  for (let i = 0; ; i++) {
+    let r = null;
+    try { r = await fetch(url, opts); } catch (_) { r = null; }
+    if (r && !isBlip(r.status)) return r;
+    if (i >= waits.length) { if (r) return r; throw new Error(SERVER_BUSY); }
+    if (onWait) onWait(i);
+    await new Promise((z) => setTimeout(z, waits[i]));
+  }
 }
 
-// How long is it? Counted from the same PDF as the preview, shown under it.
-async function pageNote(box, id) {
+// The preview shows the selected design's REAL PDF (same engine as the
+// download), so what you see is exactly what you get. We fetch it once and use
+// the same file for the preview and the page count (two separate requests used
+// to start two heavy renders at once). The ?v= busts the cache whenever a new
+// CV is generated.
+async function showPdfPreview(box, id) {
   if (!box) return;
+  id = id || "modern-minimal";
+  const tok = String(Date.now()) + Math.random();
+  box.dataset.pvTok = tok;
+  const note = pageNoteEl(box); note.textContent = "";
+  box.innerHTML = `<div class="pvspin muted" style="padding:14px"><span class="spinner"></span> <span class="pvmsg">Rendering your exact CV…</span></div>`;
+  try {
+    const r = await fetchRetry(`/api/preview-pdf?design=${encodeURIComponent(id)}&v=${STATE.previewV || 0}`, { credentials: "same-origin" }, () => {
+      const m = box.querySelector(".pvmsg"); if (m) m.textContent = "Taking a little longer than usual. Hang on, we're trying again…";
+    });
+    if (box.dataset.pvTok !== tok) return; // they've already picked another design
+    if (!r.ok) throw new Error(isBlip(r.status) ? SERVER_BUSY : "We couldn't draw the preview just now. Your CV is safe, and you can still download it.");
+    const buf = await r.arrayBuffer();
+    if (box.dataset.pvTok !== tok) return;
+    if (box._pvUrl) URL.revokeObjectURL(box._pvUrl);
+    box._pvUrl = URL.createObjectURL(new Blob([buf], { type: "application/pdf" }));
+    box.innerHTML = `<iframe title="CV preview" src="${box._pvUrl}#toolbar=0&navpanes=0&view=FitH" style="width:100%;height:900px;border:0;border-radius:6px;background:#fff"></iframe>`;
+    writePageNote(note, buf);
+  } catch (e) {
+    if (box.dataset.pvTok !== tok) return;
+    box.innerHTML = `<div class="notice sans" role="status" style="margin:0"><strong>The preview didn't load.</strong> ${escHtml(e.message || SERVER_BUSY)}
+      <p style="margin:10px 0 0"><button type="button" class="btn ghost pv-retry" style="padding:6px 0">Try again</button></p></div>`;
+    const b = box.querySelector(".pv-retry"); if (b) b.onclick = () => showPdfPreview(box, id);
+  }
+}
+function previewDraft() { showPdfPreview($("#draftPreview"), STATE.designId || "modern-minimal"); }
+
+// How long is it? Counted from the same PDF as the preview, shown under it.
+function pageNoteEl(box) {
   const tag = "pages-" + (box.id || "x");
   let note = document.getElementById(tag);
   if (!note) { note = document.createElement("p"); note.id = tag; note.className = "small"; note.setAttribute("role", "status"); note.style.margin = "8px 0 0"; box.insertAdjacentElement("afterend", note); }
-  note.textContent = "";
-  try {
-    const b = await (await fetch(`/api/preview-pdf?design=${encodeURIComponent(id)}&v=${STATE.previewV || 0}`, { credentials: "same-origin" })).arrayBuffer();
-    const n = (new TextDecoder("latin1").decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
-    if (!n) return;
-    note.innerHTML = n <= 3
-      ? `About <strong>${n} page${n > 1 ? "s" : ""}</strong> in this design.`
-      : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines at step 3, or untick the skills-match page at step 4.`;
-  } catch (_) {}
+  return note;
+}
+function writePageNote(note, b) {
+  const n = (new TextDecoder("latin1").decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
+  if (!n) return;
+  note.innerHTML = n <= 3
+    ? `About <strong>${n} page${n > 1 ? "s" : ""}</strong> in this design.`
+    : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines at step 3, or untick the skills-match page at step 4.`;
 }
 
 // ── STEP 3 -> 4 ──
-$("#go3").onclick = async () => { await loadDesigns(); await refreshAccount(); showStep(4); };
+// While flagged details are outstanding the button stays clickable but dimmed:
+// pressing it takes you to the flagged details and explains, instead of doing
+// nothing at all.
+function setDesignHold(n) {
+  const go3 = $("#go3"); if (!go3) return;
+  go3.disabled = false;
+  go3.classList.toggle("waiting", n > 0);
+  go3.setAttribute("aria-disabled", n > 0 ? "true" : "false");
+  go3.title = "";
+  let why = $("#go3why");
+  if (!why) {
+    why = document.createElement("div"); why.id = "go3why"; why.className = "go3why"; why.setAttribute("role", "status");
+    go3.parentNode.insertAdjacentElement("afterend", why);
+  }
+  if (!n) { why.innerHTML = ""; why.classList.add("hidden"); return; }
+  why.classList.remove("hidden");
+  why.innerHTML = `<strong>Why can't I choose a design yet?</strong> The honesty check found ${n} detail${n > 1 ? "s" : ""} in your new CV that we couldn't trace back to your original. Before you move on, add the real detail for ${n > 1 ? "each one" : "it"}, or press <strong>Leave ${n > 1 ? "them all" : "it"} out and continue</strong>. <a href="#missingBox" class="go3jump">Take me there</a>`;
+  const j = why.querySelector(".go3jump"); if (j) j.onclick = (e) => { e.preventDefault(); showFlags(); };
+}
+function showFlags() {
+  const box = $("#missingBox"); if (!box) return;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+  box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+  const btn = $("#leaveAllBtn"); if (btn) setTimeout(() => { try { btn.focus({ preventScroll: true }); } catch (_) {} }, 600);
+}
+$("#go3").onclick = async () => {
+  if ($("#go3").classList.contains("waiting")) { showFlags(); return; }
+  await loadDesigns(); await refreshAccount(); showStep(4);
+};
 
 async function loadDesigns() {
   if (!STATE.designs.length) {
@@ -558,9 +624,7 @@ function livePreview() {
   // Tell the server which design is selected (keeps session designId in sync),
   // then show the real rendered PDF - identical to the download.
   api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ designId: STATE.designId }) }).catch(() => {});
-  const box = $("#livePreview");
-  if (box) box.innerHTML = previewPdfHtml(STATE.designId);
-  pageNote(box, STATE.designId);
+  showPdfPreview($("#livePreview"), STATE.designId);
 }
 
 // ── Accounts + credits ──
@@ -723,12 +787,13 @@ async function downloadFile(type) {
   if (!($("#confirmTrue") || {}).checked) { busy(s, false, "Please tick the box above to confirm you've read your CV through and it's accurate."); return; }
   busy(s, true, "Preparing your file…");
   try {
-    const r = await fetch(`/api/download?type=${type}&design=${encodeURIComponent(STATE.designId)}&confirmed=1`);
+    const r = await fetchRetry(`/api/download?type=${type}&design=${encodeURIComponent(STATE.designId)}&confirmed=1`, undefined,
+      () => busy(s, true, "Taking a little longer than usual. Hang on, we're trying again…"));
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { await refreshAccount(); busy(s, false, "Please sign in to download."); return; }
       if (r.status === 402) { await refreshAccount(); busy(s, false, "You're out of CV credits - choose a pack below."); return; }
-      busy(s, false, "⚠ " + (j.error || ("Error " + r.status))); return;
+      busy(s, false, "⚠ " + (isBlip(r.status) ? SERVER_BUSY : (j.error || "Something went wrong making your file. Please try again."))); return;
     }
     const blob = await r.blob();
     try { if (window.va) window.va("event", "CV Rewrite downloaded", { type: type }); } catch (e) {}
@@ -846,8 +911,9 @@ async function downloadCover(type) {
   if (!($("#confirmCover") || {}).checked) { busy(m, false, "Please tick the box to confirm you've read your cover letter through and it's accurate."); return; }
   busy(m, true, "Preparing…");
   try {
-    const r = await fetch(`/api/cover-letter/download?type=${type}&confirmed=1`);
-    if (!r.ok) { const j = await r.json().catch(() => ({})); busy(m, false, "⚠ " + (j.error || ("Error " + r.status))); return; }
+    const r = await fetchRetry(`/api/cover-letter/download?type=${type}&confirmed=1`, undefined,
+      () => busy(m, true, "Taking a little longer than usual. Hang on, we're trying again…"));
+    if (!r.ok) { const j = await r.json().catch(() => ({})); busy(m, false, "⚠ " + (isBlip(r.status) ? SERVER_BUSY : (j.error || "Something went wrong making your file. Please try again."))); return; }
     const blob = await r.blob();
     const cd = r.headers.get("Content-Disposition") || "";
     const mm = cd.match(/filename="([^"]+)"/);

@@ -194,3 +194,11 @@ label{font-family:var(--font-label);text-transform:uppercase;letter-spacing:.05e
   font-size:30px; letter-spacing:3px; text-transform:uppercase;
   color:rgba(120,120,120,.16); pointer-events:none; white-space:nowrap; overflow:hidden;
 }
+
+/* "Choose a design" held back until flagged details are sorted (29 Nov 2026) */
+.btn.waiting{opacity:.55;cursor:help}
+.go3why{margin:10px 0 0;padding:12px 14px;border-left:4px solid var(--gold);background:rgba(232,140,52,.08);border-radius:6px;font-family:var(--font-body);font-size:15px;line-height:1.5}
+.go3why a{font-weight:700}
+#missingBox.flash .flag{animation:flagflash 1.6s ease-out 1}
+@keyframes flagflash{0%,40%{box-shadow:0 0 0 4px var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){#missingBox.flash .flag{animation:none;box-shadow:0 0 0 3px var(--gold)}}

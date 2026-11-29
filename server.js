@@ -462,7 +462,7 @@ app.get("/api/draft", (req, res) => {
     matchReport: st.matchReport || matchReport.build(st.cv, st.gaps),
     downloadBlocked: blocked,
     message: blocked
-      ? "We found a few details we couldn't trace to what you told us, so we've left them out. You can add the real detail below, or carry on."
+      ? "We found a few details we couldn't trace to what you told us, so we've left them out. Before you can choose a design, add the real detail for each one below, or press 'Leave them all out and continue'."
       : "Here's your CV. Have a read through every line below, change anything that isn't right, then pick a design."
   });
 });
@@ -740,7 +740,7 @@ async function generateWork(st) {
     read: cv.read || null,
     downloadBlocked: blocked,
     message: blocked
-      ? "We found a few details we couldn't trace to what you told us, so we've left them out. You can add the real detail below, or carry on."
+      ? "We found a few details we couldn't trace to what you told us, so we've left them out. Before you can choose a design, add the real detail for each one below, or press 'Leave them all out and continue'."
       : "Here's your CV. Have a read through every line below, change anything that isn't right, then pick a design."
   };
 }
@@ -860,6 +860,7 @@ app.post("/api/preview", (req, res) => {
 // so the preview looks exactly like the downloaded file. No credit is spent.
 // A small in-memory cache keyed by CV version + design keeps re-selecting fast.
 const _previewCache = new Map();
+const _pvInflight = new Map(); // key -> Promise<Buffer> for a render in progress
 function _pvGet(k) { return _previewCache.get(k); }
 function _pvSet(k, buf) { _previewCache.set(k, buf); if (_previewCache.size > 48) _previewCache.delete(_previewCache.keys().next().value); }
 app.get("/api/preview-pdf", async (req, res) => {
@@ -872,16 +873,20 @@ app.get("/api/preview-pdf", async (req, res) => {
     // so without it two people's first CVs could share a preview.
     const key = `${req.sessionID}:${st.cvVersion || 0}.${st.cvRev || 0}:${reqId}`;
     let buf = _pvGet(key);
+    // The page shows the preview and counts its pages; if both ask at once, or
+    // someone clicks through designs quickly, share one render, not several.
+    if (!buf && _pvInflight.has(key)) buf = await _pvInflight.get(key);
     if (!buf) {
-      if (isDesigner(reqId)) {
-        if (!weasyAvailable()) return res.status(503).send("Preview renderer unavailable.");
-        buf = await renderHtmlPdf(renderDesignerHtml(clean, reqId));
-      } else {
-        if (!libreAvailable()) return res.status(503).send("Preview renderer unavailable.");
-        const docx = await buildDocx(clean, byId(reqId), { ats: false, photo: st.photo });
-        buf = await docxToPdf(docx);
-      }
-      buf = await watermark(buf); // stamp "PREVIEW" so an un-paid preview is unusable
+      const designer = isDesigner(reqId);
+      if (designer ? !weasyAvailable() : !libreAvailable()) return res.status(503).send("Preview renderer unavailable.");
+      const p = (async () => {
+        const raw = designer
+          ? await renderHtmlPdf(renderDesignerHtml(clean, reqId))
+          : await docxToPdf(await buildDocx(clean, byId(reqId), { ats: false, photo: st.photo }));
+        return watermark(raw); // stamp "PREVIEW" so an un-paid preview is unusable
+      })();
+      _pvInflight.set(key, p);
+      try { buf = await p; } finally { _pvInflight.delete(key); }
       _pvSet(key, buf);
     }
     res.setHeader("Content-Type", "application/pdf");
