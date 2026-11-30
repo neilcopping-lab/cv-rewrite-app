@@ -1035,6 +1035,8 @@ async function loadMaster(req) {
   if (error) throw new Error(error.message);
   return data && data[0] ? { cv: masterCv.normalise(data[0].data), updatedAt: data[0].updated_at } : null;
 }
+// "Apply with my Comquat CV" for jobs on agencies' Comquat job pages (lib/applyLink.js).
+require("./lib/applyLink").mount(app, { accountsOn, loadMaster, masterCv, sanitizeForOutput, buildDocx, byId, recordConfirmation });
 const masterFail = (res, e, what) => {
   console.error(`[master] ${what}:`, e.message);
   res.status(500).json({ error: "Something went wrong there. Your work is still on this page, so please try again in a moment." });
