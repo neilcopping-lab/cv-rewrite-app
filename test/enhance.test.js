@@ -63,3 +63,10 @@ test("tell us more about a job appends lines marked as theirs, keeping their own
 test("no message uses a dash as punctuation", () => {
   for (const k of enhance.KINDS) for (const n of [0, 1, 2]) assert.doesNotMatch(enhance.message(k, n, n), /[—–]/);
 });
+
+test("main honesty check: an untraceable requirement takes the whole skills-match row off", () => {
+  const { removeContaining } = require("../lib/fabricationChecker");
+  const cv = { skillsMatch: [{ requirement: "Fluent French for the Paris office", proof: "Weekly calls with Lyon" }, { requirement: "Salesforce", proof: "Certified admin" }] };
+  assert.ok(removeContaining(cv, "Fluent French"));
+  assert.deepStrictEqual(cv.skillsMatch.map((m) => m.requirement), ["Salesforce"]);
+});
