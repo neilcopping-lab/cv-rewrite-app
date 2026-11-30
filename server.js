@@ -21,6 +21,8 @@ const reviewer = require("./lib/reviewer");
 const { designs, byId } = require("./lib/designs");
 const { buildDocx } = require("./lib/docxExport");
 const { docxToPdf, libreAvailable } = require("./lib/pdfExport");
+const enhance = require("./lib/enhance");
+const proofread = require("./lib/proofread");
 const htmlPreview = require("./lib/htmlPreview");
 const { DESIGNER_TEMPLATES, isDesigner, renderDesignerHtml } = require("./lib/htmlDesigner");
 const { renderPdf: renderHtmlPdf, available: weasyAvailable } = require("./lib/htmlToPdf");
@@ -401,7 +403,7 @@ function outCv(st) {
 // Edit one line of the CV at step 3, in the person's own words. An empty value
 // removes the line. Their edits are theirs (they confirm the CV is true before
 // downloading), so they aren't AI-checked, but they are checked for holes.
-const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|interests\.(\d+|new)|skillsMatch\.(\d+)\.proof)$/;
+const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.proof)$/;
 app.post("/api/draft/edit", (req, res) => {
   const st = S(req);
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
@@ -420,6 +422,15 @@ app.post("/api/draft/edit", (req, res) => {
     const k = p[2], arr = r[k], src = r.sources[k];
     if (p[3] === "new") { if (value) { arr.push(value); src.push("you"); } }
     else { const i = +p[3]; if (i >= arr.length) return res.status(400).json({ error: "We couldn't find that line." }); if (value) { arr[i] = value; markYou(src, i); } else { arr.splice(i, 1); src.splice(i, 1); } }
+  } else if (p[0] === "skills" && p[1] === "new") {
+    // Their own skill, typed as "Skill: proof" (the proof is optional).
+    if (value) {
+      const at = value.indexOf(":");
+      const skill = (at > 0 ? value.slice(0, at) : value).trim().slice(0, 80);
+      const proof = (at > 0 ? value.slice(at + 1) : "").trim();
+      cv.skills = cv.skills || []; cv.skillSources = cv.skillSources || [];
+      cv.skills.push({ skill, proof }); cv.skillSources.push("you");
+    }
   } else if (p[0] === "skills") {
     const i = +p[1]; if (!cv.skills[i]) return res.status(400).json({ error: "We couldn't find that skill." });
     cv.skillSources = cv.skillSources || [];
@@ -796,6 +807,52 @@ app.post("/api/resolve", (req, res) => {
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// "Make it better" at step 3: more key skills, "I do have this" on the skills
+// match, "tell us more" on the opening paragraph or a job. One area at a time,
+// so the person's own line edits elsewhere are kept. See lib/enhance.js.
+const ENHANCE_CAP = +(process.env.ENHANCE_CAP || 25); // per CV, to keep AI use sensible
+app.post("/api/enhance", (req, res) => {
+  if (!aiLevel.gate(req, res, "core", "", GUIDE_CV)) return;
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  const kind = String(req.body.kind || "");
+  if (!enhance.KINDS.includes(kind)) return res.status(400).json({ error: "We can't improve that part here." });
+  const note = String(req.body.note == null ? "" : req.body.note);
+  if (/[\u2014\u2013]/.test(note)) return res.status(400).json({ error: "Please use a comma or full stop instead of a dash." });
+  st.enhanceCount = st.enhanceCount || {};
+  const v = String(st.cvVersion || 0);
+  if ((st.enhanceCount[v] || 0) >= ENHANCE_CAP) return res.status(429).json({ error: "You've used all the improvements for this CV. You can still change any line yourself." });
+  st.enhanceCount[v] = (st.enhanceCount[v] || 0) + 1;
+  const jobId = startJob(req, async () => {
+    const r = await enhance.run(st, { kind, index: req.body.index, note });
+    const added = enhance.apply(st, r);
+    if (added) { scrubCv(st.cv); readability.gate(st.cv); st.cvRev = (st.cvRev || 0) + 1; saveJobCard(req, st); }
+    return { ok: true, cv: st.cv, matchReport: st.matchReport, added, leftOut: r.leftOut, kind, message: enhance.message(kind, added, r.leftOut) };
+  });
+  res.status(202).json({ jobId });
+});
+
+// Final spelling and grammar check, run when they press "Choose a design".
+// Fixes spelling, grammar and UK English only; every change is shown to the
+// person at step 4 and can be undone. See lib/proofread.js.
+app.post("/api/proofread", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  const key = `${st.cvVersion || 0}.${st.cvRev || 0}`;
+  if (st.proofread && st.proofread.key === key) return res.json({ ok: true, cv: st.cv, changes: [], already: true, message: "" });
+  if (!aiLevel.allows(aiLevel.levelOf(req), "core")) {
+    return res.json({ ok: true, cv: st.cv, changes: [], skipped: true, message: proofread.message([], true) });
+  }
+  const jobId = startJob(req, async () => {
+    const { changes } = await proofread.run(st.cv);
+    if (changes.length) st.cvRev = (st.cvRev || 0) + 1;
+    st.proofread = { key: `${st.cvVersion || 0}.${st.cvRev || 0}`, changes };
+    saveJobCard(req, st);
+    return { ok: true, cv: st.cv, changes, message: proofread.message(changes) };
+  });
+  res.status(202).json({ jobId });
 });
 
 // "Leave them all out", drop the outstanding flags WITHOUT re-running the AI

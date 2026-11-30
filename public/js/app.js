@@ -354,9 +354,14 @@ function renderMatchReport(m) {
   const box = $("#matchBox"); if (!box) return;
   if (!m || !m.total) { box.innerHTML = ""; return; }
   const label = { strong: "Strong match", partial: "Partial match", gap: "Gap" };
-  const rows = m.rows.map((r) => `<div class="mr-row">
+  const rows = m.rows.map((r, i) => `<div class="mr-row">
       <span class="mr-pill ${r.status}">${label[r.status]}</span>
-      <div><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}</div>` : ""}</div>
+      <div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}${r.byYou ? ' <span class="enh-you">From what you told us</span>' : ""}</div>` : ""}
+        ${r.status !== "strong" ? enhBox("match", i, {
+          open: r.status === "gap" ? "I do have this" : "I can show this better",
+          ask: `How do you meet "${r.requirement}"? Give a real example: where it was, what you did and what happened.`,
+          go: "Add it to my CV", required: true }) : ""}
+      </div>
     </div>`).join("");
   const gapNote = m.gap
     ? `<p class="mr-note">Gaps aren't a reason not to apply. They're what to prepare for: be ready to say how you'd close each one, or what you've done that comes close.</p>`
@@ -367,8 +372,10 @@ function renderMatchReport(m) {
       <div class="mr-score"><b>${m.percent}%</b><span>match</span></div></div>
     <div class="mr-bar" aria-hidden="true"><i style="width:${m.percent}%"></i></div>
     <p class="mr-private">${m.basis === "gaps" ? "Based on your original CV against the advert. " : ""}This is just for you. It isn't added to the CV you send.</p>
-    <details${m.total <= 8 ? " open" : ""}><summary>See every requirement</summary>${rows}${gapNote}</details>
+    ${m.partial + m.gap ? `<p class="mr-note" style="margin:0 0 8px">Got experience we've missed? Press <strong>I do have this</strong> on any gap and tell us about it. We'll add it to the skills-match page of your CV, after checking it's all yours.</p>` : ""}
+    <details${m.total <= 8 || m.gap + m.partial ? " open" : ""}><summary>See every requirement</summary>${rows}${gapNote}</details>
   </div>`;
+  wireEnhance("#matchBox");
 }
 
 // Drop all flagged items without re-running the AI, then go straight to design.
@@ -381,7 +388,7 @@ async function leaveAllAndContinue() {
     $("#missingBox").innerHTML = "";
     $("#checkBanner").innerHTML = '<span>Ready. Pick a design and download.</span>';
     setDesignHold(0);
-    await loadDesigns(); await refreshAccount(); showStep(4);
+    await goToDesign(sr);
   } catch (e) { if (sr) busy(sr, false, "⚠ " + e.message); }
 }
 
@@ -511,8 +518,47 @@ function showFlags() {
 }
 $("#go3").onclick = async () => {
   if ($("#go3").classList.contains("waiting")) { showFlags(); return; }
-  await loadDesigns(); await refreshAccount(); showStep(4);
+  await goToDesign($("#s3"));
 };
+
+// The last step before designs: a full spelling and grammar check of every
+// line (30 Nov 2026). It never blocks: if it can't run, they still go on.
+async function goToDesign(msgEl) {
+  const go3 = $("#go3"); if (go3) go3.disabled = true;
+  if (msgEl) busy(msgEl, true, "Last thing: checking every line for spelling and grammar…");
+  let result = null;
+  try { result = await runJob("/api/proofread", {}); }
+  catch (e) { result = { changes: [], failed: true }; }
+  if (go3) go3.disabled = false;
+  if (msgEl) msgEl.textContent = "";
+  if (result && result.cv) { STATE.cv = result.cv; if (STATE.pendingDraft) STATE.pendingDraft.cv = result.cv; renderCvEdit(result.cv); }
+  showProofread(result);
+  await loadDesigns(); await refreshAccount(); showStep(4);
+}
+function showProofread(r) {
+  const p4 = $("#p4"); if (!p4 || !r || r.already) return;
+  let box = $("#proofBox");
+  if (!box) { box = document.createElement("div"); box.id = "proofBox"; box.setAttribute("role", "status"); const h = p4.querySelector("h2"); if (h) h.insertAdjacentElement("afterend", box); else p4.prepend(box); }
+  const changes = r.changes || [];
+  const head = r.failed
+    ? "We couldn't run the spelling and grammar check just now. Please give every line a careful read yourself before you send it."
+    : (r.message || "");
+  box.className = "notice sans proof";
+  box.innerHTML = `<strong>Spelling and grammar.</strong> ${escHtml(head)}
+    ${changes.length ? `<details${changes.length <= 6 ? " open" : ""} style="margin-top:8px"><summary style="cursor:pointer">See what we changed (${changes.length})</summary>
+      ${changes.map((c, i) => `<div class="pf-row" data-pi="${i}">
+        <div class="pf-was"><span class="sr-only">Was: </span>${escHtml(c.before)}</div>
+        <div class="pf-now"><span class="sr-only">Now: </span>${escHtml(c.after)}</div>
+        ${c.why ? `<div class="small muted">${escHtml(c.why)}</div>` : ""}
+        <button type="button" class="btn ghost pf-undo" style="font-size:13px;padding:4px 2px">Undo this one</button>
+      </div>`).join("")}</details>` : ""}`;
+  box.querySelectorAll(".pf-undo").forEach((b) => b.onclick = async () => {
+    const c = changes[+b.closest(".pf-row").dataset.pi];
+    b.disabled = true;
+    if (await saveLine(c.path, c.before)) { b.textContent = "Undone, kept your way"; b.closest(".pf-row").classList.add("pf-undone"); try { livePreview(); } catch (_) {} }
+    else b.disabled = false;
+  });
+}
 
 async function loadDesigns() {
   if (!STATE.designs.length) {
@@ -1270,17 +1316,21 @@ function renderCvEdit(cv) {
   if (!cv || !(cv.experience || []).length) { box.innerHTML = ""; return; }
   const roleBlocks = (cv.experience || []).map((r, i) => {
     const src = r.sources || {};
-    const lines = [
+    const lines0 = [
       ...(r.responsibilities || []).map((b, j) => lineHtml(`experience.${i}.responsibilities.${j}`, b, (src.responsibilities || [])[j] || "cv", `${r.title} line ${j + 1}`)),
       ...(r.achievements || []).map((b, j) => lineHtml(`experience.${i}.achievements.${j}`, b, (src.achievements || [])[j] || "cv", `${r.title} achievement ${j + 1}`)),
-    ].join("");
+    ];
+    const lines = lines0.join("");
     return `<div style="margin:14px 0 6px">
       <p style="margin:0;font-weight:700">${escHtml(r.title)} · ${escHtml(r.company)} <span class="muted" style="font-weight:400">· ${escHtml(r.dates || "no dates")}</span></p>
       ${lines || `<p class="small muted" style="margin:4px 0">No lines for this role yet.</p>`}
       <button type="button" class="btn ghost cq-add" data-path="experience.${i}.responsibilities.new" style="padding:4px 2px;font-size:13px">+ Add a line</button>
+      ${enhBox("role", i, { open: "Tell us more about this job", ask: `What else should a hiring manager know about your time as ${r.title}? Something you did, a result, a problem you sorted. Your own words are fine, we'll turn it into CV lines.`, go: "Add it to this job", required: true })}
     </div>`;
   }).join("");
   const skills = (cv.skills || []).map((s, i) => lineHtml(`skills.${i}.proof`, `${s.proof}`, (cv.skillSources || [])[i] || "cv", `Proof for ${s.skill}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(s.skill)}:</strong><span class="cq-txt"`)).join("");
+  const nSkills = (cv.skills || []).length;
+  const matchRows = (cv.skillsMatch || []).map((m, i) => lineHtml(`skillsMatch.${i}.proof`, m.proof, "cv", `Proof for ${m.requirement}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(m.requirement)}:</strong><span class="cq-txt"`).replace(/<span style="flex:none;margin-top:2px"><span class="cq-src[\s\S]*?<\/span><\/span>/, "")).join("");
   const ints = (cv.interests || []).map((t, i) => lineHtml(`interests.${i}`, t, (cv.interestSources || [])[i] || "cv", `Interest ${i + 1}`)).join("");
   box.innerHTML = `<div class="q" style="padding:16px;margin-top:16px">
     <div class="tag">Your CV, line by line</div>
@@ -1289,13 +1339,75 @@ function renderCvEdit(cv) {
     ${lineHtml("header.targetRole", (cv.header && cv.header.targetRole) || "", cv.headlineSource || "cv", "The line under your name").replace(/<button[\s\S]*?<\/button>/, "")}
     <p class="small" style="margin:12px 0 4px;font-weight:700">Opening paragraph</p>
     ${lineHtml("personalStatement", cv.personalStatement || "", cv.statementBy === "you" ? "you" : "written", "Opening paragraph").replace(/<button[\s\S]*?<\/button>/, "")}
-    <p class="small" style="margin:14px 0 4px;font-weight:700">Key skills</p>${skills}
+    ${enhBox("statement", 0, { open: "Doesn't sound quite like you? Tell us more", ask: "Tell us a bit more about you: what you do, what you care about in your work, and why this job. Write it the way you'd say it.", go: "Rewrite my opening paragraph", required: true })}
+    <p class="small" style="margin:14px 0 4px;font-weight:700">Key skills <span class="muted" style="font-weight:400">(${nSkills})</span></p>${skills}
+    <button type="button" class="btn ghost cq-add" data-path="skills.new" data-placeholder="Skill: a line of proof, e.g. Team leadership: ran a team of six at Halton" style="padding:4px 2px;font-size:13px">+ Add a skill</button>
+    ${enhBox("skills", 0, { open: "Find more key skills", ask: "Anything you're good at that we've missed? Tell us and we'll add it, or leave this blank and we'll look again at your CV.", go: "Find more key skills", required: false })}
+    ${matchRows ? `<p class="small" style="margin:14px 0 4px;font-weight:700">Skills-match page</p><p class="small muted" style="margin:0 0 4px">What the advert asks for, and your proof. To add one, press <strong>I do have this</strong> in your skills match report.</p>${matchRows}` : ""}
     <p class="small" style="margin:14px 0 0;font-weight:700">Career history</p>${roleBlocks}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Interests</p>${ints}
     <button type="button" class="btn ghost cq-add" data-path="interests.new" style="padding:4px 2px;font-size:13px">+ Add an interest</button>
     <p class="small muted" id="cvEditMsg" role="status" style="margin:8px 0 0"></p>
   </div>`;
   wireCvEdit();
+  wireEnhance("#cvEdit");
+}
+
+// ── "Make it better" options (30 Nov 2026) ──
+// A small "tell us more" box under a part of the CV. Opening it shows a text
+// box (with Record answer); pressing go sends it to /api/enhance, which writes
+// just that part again and honesty-checks it. Only that part changes.
+function enhBox(kind, index, o) {
+  const id = `enh-${kind}-${index}`;
+  return `<div class="enh" data-enh="${kind}" data-ei="${index}">
+    <button type="button" class="enh-open" aria-expanded="false" aria-controls="${id}">✦ ${escHtml(o.open)}</button>
+    <div class="enh-panel hidden" id="${id}">
+      <label class="enh-ask" for="${id}-t">${escHtml(o.ask)}</label>
+      <textarea id="${id}-t" class="enh-note" rows="3" placeholder="${o.required ? "Type here, or press Record answer" : "Optional"}"></textarea>
+      <div class="enh-row">
+        <button type="button" class="btn ghost enh-rec" data-rec="${id}" data-rec-target="#${id}-t" style="font-size:13px;padding:6px 2px">● Record answer</button>
+        <span class="muted small" data-recs="${id}"></span>
+      </div>
+      <div class="enh-row"><button type="button" class="btn accent enh-go" data-required="${o.required ? 1 : 0}" style="font-size:14px;padding:10px 16px">${escHtml(o.go)}</button>
+        <button type="button" class="btn ghost enh-cancel" style="font-size:13px;padding:6px 2px">Cancel</button></div>
+    </div>
+    <p class="small enh-msg" role="status" data-enh-msg="${kind}:${index}"></p>
+  </div>`;
+}
+function wireEnhance(scope) {
+  wireRecordButtons(scope);
+  $$(`${scope} .enh`).forEach((box) => {
+    const panel = box.querySelector(".enh-panel"), open = box.querySelector(".enh-open");
+    const show = (on) => { panel.classList.toggle("hidden", !on); open.setAttribute("aria-expanded", on ? "true" : "false"); open.classList.toggle("hidden", on); if (on) box.querySelector(".enh-note").focus(); };
+    open.onclick = () => show(true);
+    box.querySelector(".enh-cancel").onclick = () => show(false);
+    box.querySelector(".enh-go").onclick = () => runEnhance(box);
+  });
+}
+async function runEnhance(box) {
+  const kind = box.dataset.enh, index = +box.dataset.ei;
+  const note = box.querySelector(".enh-note").value.trim();
+  const msg = box.querySelector(".enh-msg"), go = box.querySelector(".enh-go");
+  if (box.querySelector(".enh-go").dataset.required === "1" && !note) { msg.textContent = "Tell us a little first, then press the button."; return; }
+  if (/[—–]/.test(note)) { msg.textContent = "Please use a comma or full stop instead of a dash."; return; }
+  go.disabled = true;
+  busy(msg, true, "On it. We write it, then check every word traces back to you. About half a minute.");
+  try {
+    const j = await runJob("/api/enhance", { kind, index, note });
+    STATE.cv = j.cv;
+    if (STATE.pendingDraft) { STATE.pendingDraft.cv = j.cv; STATE.pendingDraft.matchReport = j.matchReport; }
+    renderMatchReport(j.matchReport);
+    renderCvEdit(j.cv);
+    if (j.added) refreshPreviewSoon();
+    // The boxes were drawn again: put the message back where they pressed.
+    const where = document.querySelector(`[data-enh-msg="${kind}:${index}"]`) || ((kind === "match") ? $("#matchBox") : null);
+    if (where) { where.textContent = j.message; where.classList.add(j.added ? "enh-ok" : "enh-warn"); }
+    const target = kind === "match" ? document.querySelector('#cvEdit [data-path^="skillsMatch."]') : null;
+    if (target && j.added) target.closest(".cq-ln").classList.add("enh-new");
+  } catch (e) {
+    go.disabled = false;
+    busy(msg, false, "⚠ " + mapErr(e.message));
+  }
 }
 
 let _pvTimer = null;
@@ -1327,7 +1439,7 @@ function wireCvEdit() {
   $$("#cvEdit .cq-del").forEach((b) => b.onclick = async () => { if (await saveLine(b.dataset.path, "")) renderCvEdit(STATE.cv); });
   $$("#cvEdit .cq-add").forEach((b) => b.onclick = () => {
     const holder = document.createElement("div");
-    holder.innerHTML = lineHtml(b.dataset.path, "", "you", "New line");
+    holder.innerHTML = lineHtml(b.dataset.path, "", "you", b.dataset.placeholder || "New line");
     const ln = holder.firstElementChild; b.parentNode.insertBefore(ln, b);
     const t = ln.querySelector(".cq-txt"); t.dataset.was = "";
     ln.querySelector(".cq-del").remove();

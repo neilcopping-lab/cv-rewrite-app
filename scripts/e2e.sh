@@ -39,6 +39,36 @@ chk "invented 30% caught" "$(has /tmp/r3.json '30%')"
 chk "unclaimed Fluent French caught" "$(has /tmp/r3.json 'fluent french')"
 job /api/resolve '{"resolutions":[{"item":"skill: Fluent French","answer":"I do not speak French, leave it out."}]}' /tmp/r4.json
 chk "clean after resolve" "$(has /tmp/r4.json '\"downloadBlocked\":false')"
+# "Make it better" options at step 3 (30 Nov 2026).
+SK0=$(node -e "const j=JSON.parse(require('fs').readFileSync('/tmp/r4.json','utf8'));process.stdout.write(String(((j.payload||j).cv||{}).skills.length))")
+job /api/enhance '{"kind":"skills","note":""}' /tmp/e1.json
+SK1=$(node -e "const j=JSON.parse(require('fs').readFileSync('/tmp/e1.json','utf8'));process.stdout.write(String(((j.payload||j).cv||{}).skills.length))")
+chk "find more key skills adds a real one" "$([ "$SK1" -gt "$SK0" ] && echo 1 || echo 0)"
+chk "...and the honesty check keeps French off" "$(hasnt /tmp/e1.json 'Ran the Paris office')"
+chk "...and says what it left out" "$(has /tmp/e1.json 'We left out 1 thing')"
+ROWI(){ node -e "const j=JSON.parse(require('fs').readFileSync('/tmp/e1.json','utf8'));const r=((j.payload||j).matchReport||{}).rows||[];process.stdout.write(String(r.findIndex(x=>/$1/i.test(x.requirement))))"; }
+job /api/enhance "{\"kind\":\"match\",\"index\":$(ROWI onboarding),\"note\":\"I rebuilt the welcome emails and first-month check-ins for new clients\"}" /tmp/e2.json
+chk "I do have this adds a skills-match row" "$(has /tmp/e2.json 'rebuilt the welcome emails')"
+chk "...and updates the match report" "$(has /tmp/e2.json '"byYou":true')"
+job /api/enhance "{\"kind\":\"match\",\"index\":$(ROWI french),\"note\":\"I ran weekly calls with the Lyon client team\"}" /tmp/e2b.json
+chk "...but won't let a gap through on a weak claim (French)" "$(has /tmp/e2b.json 'We left out 1 thing')"
+job /api/enhance '{"kind":"role","index":0,"note":"I mentored two junior account managers"}' /tmp/e3.json
+chk "tell us more adds a line to the job" "$(has /tmp/e3.json 'Mentored two junior account managers')"
+job /api/enhance '{"kind":"statement","note":"I love fixing messy client relationships"}' /tmp/e4.json
+chk "opening paragraph rewritten" "$(has /tmp/e4.json 'Today I lead a portfolio')"
+curl -s -c $J -b $J -X POST $B/api/enhance -H 'Content-Type: application/json' -d '{"kind":"role","index":0,"note":""}' -o /tmp/e5.json
+job /api/enhance '{"kind":"role","index":0,"note":""}' /tmp/e5.json
+chk "empty note on a job asks for more" "$(has /tmp/e5.json 'Tell us a bit more')"
+curl -s -c $J -b $J -X POST $B/api/draft/edit -H 'Content-Type: application/json' -d '{"path":"skills.new","value":"Team leadership: ran a team of six"}' -o /tmp/e6.json
+chk "+ Add a skill saves skill and proof" "$(has /tmp/e6.json '"skill":"Team leadership","proof":"ran a team of six"')"
+# Final spelling and grammar check (30 Nov 2026).
+curl -s -c $J -b $J -X POST $B/api/draft/edit -H 'Content-Type: application/json' -d '{"path":"interests.new","value":"Cooking for teh family on Sundays"}' -o /dev/null
+job /api/proofread '{}' /tmp/p1.json
+chk "spelling check fixes a typo" "$(has /tmp/p1.json 'Cooking for the family on Sundays')"
+chk "...and lists the change" "$(has /tmp/p1.json '"before":"Cooking for teh family on Sundays"')"
+chk "...but never changes a number" "$(hasnt /tmp/p1.json '15 enterprise')"
+curl -s -c $J -b $J -X POST $B/api/proofread -H 'Content-Type: application/json' -d '{}' -o /tmp/p2.json
+chk "...and doesn't run twice on the same CV" "$(has /tmp/p2.json '"already":true')"
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=docx&design=commercial-sales" -o /tmp/out.docx
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=pdf&design=bold-header-block" -o /tmp/out.pdf
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=ats-pdf&design=vertical-timeline" -o /tmp/out_ats.pdf
