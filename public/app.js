@@ -1,3 +1,5 @@
+/* Thumbnails that fail to load fade out (no inline handler, for the content policy). */
+document.addEventListener("error", function (e) { var t = e.target; if (t && t.matches && t.matches("img[data-fade-on-error]")) t.style.opacity = ".3"; }, true);
 // Front-end flow controller for the four steps. Talks to the JSON API in
 // server.js. Kept dependency-free and small.
 const $ = (s) => document.querySelector(s);
@@ -144,7 +146,7 @@ async function loadDesigns() {
   STATE.designId = STATE.designId || STATE.designs[0].id;
   $("#designGrid").innerHTML = STATE.designs.map((d) =>
     `<div class="design-card ${d.id === STATE.designId ? "sel" : ""}" data-d="${d.id}">
-      <img class="thumb" src="/img/thumbs/${d.id}.svg" alt="${d.name}" onerror="this.style.opacity=.3">
+      <img class="thumb" src="/img/thumbs/${d.id}.svg" alt="${d.name}" data-fade-on-error>
       <div class="meta"><h4>${d.name}</h4><p>${d.description}</p></div>
     </div>`).join("");
   $$("[data-d]").forEach((c) => (c.onclick = () => selectDesign(c.dataset.d)));
