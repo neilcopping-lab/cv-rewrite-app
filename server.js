@@ -58,7 +58,26 @@ function scrubCv(cv) {
 const app = express();
 // Render sits behind a proxy: trust it so rate limits see each visitor's real IP.
 app.set("trust proxy", 1);
-const upload = multer({ dest: path.join(__dirname, "tmp") });
+app.disable("x-powered-by");
+// Security headers on every response (security check, 6 Dec 2026). Secure
+// connections only; the browser mustn't guess file types; pages can't be shown
+// inside another site's frame (clickjacking); no plugins; the microphone only
+// for this site (voice answers), no camera or location. The content policy
+// limits framing, plugins and the base address; it doesn't yet list allowed
+// script sources, because the pages haven't been checked against one.
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === "production") res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), usb=()");
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+  next();
+});
+// Uploads: a CV, an advert, a photo or a voice answer. 25 MB each at most (the
+// speech-to-text service's own limit), three files a request, so nobody can
+// fill the disk with one huge upload.
+const upload = multer({ dest: path.join(__dirname, "tmp"), limits: { fileSize: 25 * 1024 * 1024, files: 3, fields: 60 } });
 const BASE = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
 
 // Stripe webhook needs the raw body, register BEFORE json parser.
@@ -1544,5 +1563,13 @@ app.post("/api/soft-email", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
+// A file over the upload limits gets a plain answer, not a server error.
+app.use((err, req, res, next) => {
+  if (err && err.name === "MulterError") {
+    return res.status(err.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "That file is too big. Please use one under 25 MB." : "We couldn't take that upload. Please try again with one file." });
+  }
+  next(err);
+});
+
 app.listen(PORT, () => console.log(`CV Rewrite app on ${BASE} (port ${PORT})`));
 module.exports = app;
