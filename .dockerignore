@@ -1,0 +1,7 @@
+# Installed fresh in the image (Dockerfile: npm install), so the copy on
+# disk must never overwrite them.
+node_modules
+.git
+tmp
+.env
+*.log

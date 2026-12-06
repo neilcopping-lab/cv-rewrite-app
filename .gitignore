@@ -1,1 +1,5 @@
 data/sessions/
+node_modules/
+tmp/
+.env
+*.log
