@@ -1,3 +1,5 @@
+/* Thumbnails that fail to load fade out (no inline handler, for the content policy). */
+document.addEventListener("error", function (e) { var t = e.target; if (t && t.matches && t.matches("img[data-fade-on-error]")) t.style.opacity = ".3"; }, true);
 // Front-end flow controller for the four steps. Talks to the JSON API in
 // server.js. Kept dependency-free and small.
 const $ = (s) => document.querySelector(s);
@@ -647,7 +649,7 @@ function renderDesignGrid() {
   const list = currentList().filter((d) => f === "All" || groupOf(d) === f);
   $("#designGrid").innerHTML = list.map((d) =>
     `<div class="design-card ${d.id === STATE.designId ? "sel" : ""}" data-d="${d.id}">
-      <img class="thumb" src="/img/thumbs/${d.id}.png" alt="${d.name}" onerror="this.style.opacity=.3">
+      <img class="thumb" src="/img/thumbs/${d.id}.png" alt="${d.name}" data-fade-on-error>
       <span class="pdf-badge">${STATE.kind === "designer" ? "PDF" : "WORD"}</span>
       <div class="meta"><h4>${d.name}</h4><p>${d.description}</p></div>
     </div>`).join("");

@@ -56,6 +56,7 @@ function scrubCv(cv) {
 }
 
 const app = express();
+const csp = require("./lib/csp");
 // Render sits behind a proxy: trust it so rate limits see each visitor's real IP.
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
@@ -72,7 +73,28 @@ app.use((req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), usb=()");
   res.setHeader("Content-Security-Policy", "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+  csp.headers(res); // the full list, in watch mode until CSP_ENFORCE=on (lib/csp.js)
   next();
+});
+csp.setDir(path.dirname(db.DB_PATH));
+// Browsers report here when a page breaks the content policy. Small, capped
+// and rate limited: a few reports per visitor a minute is plenty.
+const cspSeen = new Map();
+app.post("/csp-report", express.json({ type: ["application/csp-report", "application/reports+json", "application/json"], limit: "64kb" }), (req, res) => {
+  const ip = req.ip || "", now = Date.now(), hits = (cspSeen.get(ip) || []).filter((t) => now - t < 60e3);
+  hits.push(now); cspSeen.set(ip, hits);
+  if (cspSeen.size > 5000) cspSeen.clear();
+  if (hits.length <= 20) { try { csp.record(req.body); } catch (_) {} }
+  res.status(204).end();
+});
+// The tally of reports, for checking the list before it's switched on.
+app.get("/admin/csp", (req, res) => {
+  const key = process.env.ADMIN_KEY;
+  if (!key) return res.status(503).send("Set ADMIN_KEY in the environment to see this.");
+  const given = Buffer.from(String(req.query.key || "")), want = Buffer.from(key);
+  if (given.length !== want.length || !require("crypto").timingSafeEqual(given, want)) return res.status(401).send("Not authorised.");
+  res.set("Cache-Control", "no-store").set("X-Robots-Tag", "noindex");
+  res.json(csp.summary());
 });
 // Uploads: a CV, an advert, a photo or a voice answer. 25 MB each at most (the
 // speech-to-text service's own limit), three files a request, so nobody can
