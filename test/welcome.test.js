@@ -52,7 +52,7 @@ test("only a tidy list is saved to the account", () => {
 
 test("the app pages load the card in their own colours", () => {
   const want = { "public/app.html": "#B44E00", "public/index.html": "#B44E00", "public/cv-builder.html": "#7C3AED", "public/master.html": "#7C3AED", "public/options-app.html": "#17191C", "accounts/public/me.html": "#7C3AED" };
-  for (const [f, c] of Object.entries(want)) assert.ok(read(f).includes(`<script src="/account/welcome.js?v=20261211" data-accent="${c}" defer></script>`), f);
+  for (const [f, c] of Object.entries(want)) assert.ok(read(f).includes(`<script src="/account/welcome.js?v=20261211b" data-accent="${c}" defer></script>`), f);
   const idx = read("accounts/index.js");
   assert.match(idx, /api\.get\("\/welcome", needUser/);
   assert.match(idx, /api\.post\("\/welcome", writeLimit, requireJson, needUser/);
