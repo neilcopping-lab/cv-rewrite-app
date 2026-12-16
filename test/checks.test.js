@@ -25,9 +25,9 @@ test("clean UK CV passes programmatic checks", () => {
 });
 
 test("an overlong opening paragraph is flagged, a Pitch Sandwich isn't", () => {
-  const cv = { personalStatement: "One. Two. Three. Four. Five. Six. Seven.", experience: [], skills: [], education: [], interests: [] };
+  const cv = { personalStatement: "One. Two. Three. Four. Five. Six. Seven. Eight. Nine.", experience: [], skills: [], education: [], interests: [] };
   const r = checks.run(cv);
-  assert.ok(r.issues.some((i) => /aim for five/.test(i.detail)));
+  assert.ok(r.issues.some((i) => /aim for seven/.test(i.detail)));
   assert.ok(!checks.run({ ...cv, personalStatement: "One. Two. Three. Four. Five." }).issues.some((i) => i.type === "statement"));
 });
 

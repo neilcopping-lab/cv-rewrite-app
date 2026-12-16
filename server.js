@@ -25,7 +25,7 @@ const enhance = require("./lib/enhance");
 const proofread = require("./lib/proofread");
 const htmlPreview = require("./lib/htmlPreview");
 const { DESIGNER_TEMPLATES, isDesigner, renderDesignerHtml } = require("./lib/htmlDesigner");
-const { PALETTES } = require("./lib/standout");
+const { PALETTES, isStandout, renderStandout, FONT_DIR } = require("./lib/standout");
 const { renderPdf: renderHtmlPdf, available: weasyAvailable } = require("./lib/htmlToPdf");
 const { sanitizeForOutput, hasContent } = require("./lib/sanitize");
 const coverLetter = require("./lib/coverLetter");
@@ -36,6 +36,8 @@ const email = require("./lib/email");
 const matchReport = require("./lib/matchReport");
 const aboutYou = require("./lib/aboutYou");
 const testimonials = require("./lib/testimonials");
+const pageEdit = require("./lib/pageEdit");
+const marketingCheck = require("./lib/marketingCheck");
 const liveCv = require("./lib/liveCv");
 const sizing = require("./lib/sizing");
 const soundsLikeYou = require("./lib/soundsLikeYou");
@@ -149,6 +151,7 @@ app.use(
   })
 );
 app.use(express.static(path.join(__dirname, "public")));
+app.use("/fonts", express.static(FONT_DIR, { maxAge: "30d", index: false }));
 // Google's MediaPipe person cut-out (Apache 2.0), served from our own site for the
 // video background options. It runs in the person's browser: no video comes back here.
 // The video on its own page, without going through the CV steps.
@@ -454,18 +457,23 @@ const drawPdf = async (st, cv, id) => {
   return isDesigner(id) ? renderHtmlPdf(renderDesignerHtml(clean, id)) : docxToPdf(await buildDocx(clean, byId(id), { ats: false, photo: st.photo }));
 };
 const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}:${id}`;
-const baseCv = (st) => ({ ...st.cv, palette: st.palette || null, ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
+// Only the Stand out designs use the photo and the person's own running order.
+const baseCv = (st, id) => ({ ...st.cv, palette: st.palette || null, ...(!id || isStandout(id) ? { layout: st.layout || undefined, photo: st.photo && String(st.photo.data || "").length < 6e6 ? st.photo : undefined } : {}), ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
 async function sized(st, id, { draw = false } = {}) {
   const key = sizeKey(st, id), can = isDesigner(id) ? weasyAvailable() : libreAvailable();
   const known = st.sizes && st.sizes[key];
+  // Best fit: the Stand out designs open with a page about the person, so theirs is three.
+  const wants = st.pages || (isStandout(id) ? 3 : 0);
   let r;
-  if (known && !draw) { r = { ...sizing.trim(baseCv(st), known.step), ...known }; if (known.want && known.want <= 2) r.cv.inlineMatch = true; }
-  else if (known) { const t = sizing.trim(baseCv(st), known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
-  else if (!can || (!st.pages && !draw)) r = { ...sizing.trim(baseCv(st), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
+  if (known && !draw) { r = { ...sizing.trim(baseCv(st, id), known.step), ...known }; if (known.want && known.want <= 2) r.cv.inlineMatch = true; }
+  else if (known) { const t = sizing.trim(baseCv(st, id), known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
+  else if (!can || (!wants && !draw)) r = { ...sizing.trim(baseCv(st, id), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
   else {
-    r = await sizing.fit(baseCv(st), st.pages || 0, (cv) => drawPdf(st, cv, id));
+    r = await sizing.fit(baseCv(st, id), wants, (cv) => drawPdf(st, cv, id));
     const { step, want, pages, fits } = r;
     st.sizes = Object.fromEntries([...Object.entries(st.sizes || {}).slice(-30), [key, { step, want, pages, fits }]]);
+    st.lastStep = { ...(st.lastStep || {}), [id]: step };
+    r.best = !st.pages;
   }
   return { ...r, cv: sanitizeForOutput(r.cv) };
 }
@@ -473,25 +481,24 @@ async function sized(st, id, { draw = false } = {}) {
 // Edit one line of the CV at step 3, in the person's own words. An empty value
 // removes the line. Their edits are theirs (they confirm the CV is true before
 // downloading), so they aren't AI-checked, but they are checked for holes.
-const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.(proof|plan)|testimonials\.(\d+)\.quote|words\.(\d+)\.why)$/;
-app.post("/api/draft/edit", (req, res) => {
-  const st = S(req);
-  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
-  const path = String(req.body.path || "");
-  const value = String(req.body.value == null ? "" : req.body.value).replace(/\s+/g, " ").trim().slice(0, 1200);
-  if (!EDITABLE.test(path)) return res.status(400).json({ error: "That part can't be edited here." });
-  if (/[\u2014\u2013]/.test(value)) return res.status(400).json({ error: "Please use a comma or full stop instead of a dash." });
+const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(title|company|dates)|education\.(\d+)\.qualification|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.(proof|plan)|testimonials\.(\d+)\.quote|words\.(\d+)\.why|moments\.(\d+)\.what)$/;
+const typed = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 1200);
+// Makes one change. Returns what's wrong, or "" if it went in.
+function editCv(st, path, value) {
+  if (!EDITABLE.test(path)) return "That part can't be edited here.";
+  if (/[\u2014\u2013]/.test(value)) return "Please use a comma or full stop instead of a dash.";
   const cv = st.cv;
   const p = path.split(".");
   const markYou = (arr, i) => { if (arr) arr[i] = "you"; };
   if (p[0] === "header") { cv.header.targetRole = value; cv.headlineSource = "you"; st.headline = value || null; }
   else if (p[0] === "personalStatement") { cv.personalStatement = value; cv.statementBy = "you"; }
   else if (p[0] === "experience") {
-    const r = cv.experience[+p[1]]; if (!r) return res.status(400).json({ error: "We couldn't find that role." });
+    const r = cv.experience[+p[1]]; if (!r) return "We couldn't find that role.";
     r.sources = r.sources || { responsibilities: [], achievements: [] };
+    if (["title", "company", "dates"].includes(p[2])) { if (!value && p[2] === "title") return "Every job needs a title."; r[p[2]] = value; st.cvRev = (st.cvRev || 0) + 1; return ""; }
     const k = p[2], arr = r[k], src = r.sources[k];
     if (p[3] === "new") { if (value) { arr.push(value); src.push("you"); } }
-    else { const i = +p[3]; if (i >= arr.length) return res.status(400).json({ error: "We couldn't find that line." }); if (value) { arr[i] = value; markYou(src, i); } else { arr.splice(i, 1); src.splice(i, 1); } }
+    else { const i = +p[3]; if (i >= arr.length) return "We couldn't find that line."; if (value) { arr[i] = value; markYou(src, i); } else { arr.splice(i, 1); src.splice(i, 1); } }
   } else if (p[0] === "skills" && p[1] === "new") {
     // Their own skill, typed as "Skill: proof" (the proof is optional).
     if (value) {
@@ -502,29 +509,85 @@ app.post("/api/draft/edit", (req, res) => {
       cv.skills.push({ skill, proof }); cv.skillSources.push("you");
     }
   } else if (p[0] === "skills") {
-    const i = +p[1]; if (!cv.skills[i]) return res.status(400).json({ error: "We couldn't find that skill." });
+    const i = +p[1]; if (!cv.skills[i]) return "We couldn't find that skill.";
     cv.skillSources = cv.skillSources || [];
     if (!value && p[2] === "skill") { cv.skills.splice(i, 1); cv.skillSources.splice(i, 1); }
     else { cv.skills[i][p[2]] = value; cv.skillSources[i] = "you"; }
+  } else if (p[0] === "education") {
+    const i = +p[1]; if (!(cv.education || [])[i]) return "We couldn't find that one.";
+    if (value) cv.education[i].qualification = value; else cv.education.splice(i, 1);
   } else if (p[0] === "interests") {
     cv.interestSources = cv.interestSources || [];
     if (p[1] === "new") { if (value) { cv.interests.push(value); cv.interestSources.push("you"); } }
     else { const i = +p[1]; if (value) { cv.interests[i] = value; cv.interestSources[i] = "you"; } else { cv.interests.splice(i, 1); cv.interestSources.splice(i, 1); } }
   } else if (p[0] === "skillsMatch") {
-    const i = +p[1]; if (!cv.skillsMatch[i]) return res.status(400).json({ error: "We couldn't find that row." });
+    const i = +p[1]; if (!cv.skillsMatch[i]) return "We couldn't find that row.";
     if (p[2] === "plan") { if (value) cv.skillsMatch[i].plan = value; else delete cv.skillsMatch[i].plan; }
     else if (value) cv.skillsMatch[i].proof = value; else cv.skillsMatch.splice(i, 1);
   }
-  else if (p[0] === "testimonials" || p[0] === "words") {
+  else if (p[0] === "testimonials" || p[0] === "words" || p[0] === "moments") {
     const list = cv[p[0]] || [], i = +p[1];
-    if (!list[i]) return res.status(400).json({ error: "We couldn't find that one." });
+    if (!list[i]) return "We couldn't find that one.";
     // Someone else's words can be taken off, never rewritten.
-    if (p[0] === "testimonials" && value) return res.status(400).json({ error: "That's somebody else's words, so it can't be changed here. You can take it off." });
-    if (value) list[i].why = value; else list.splice(i, 1);
+    if (p[0] === "testimonials" && value) return "That's somebody else's words, so it can't be changed here. You can take it off.";
+    if (value) list[i][p[0] === "moments" ? "what" : "why"] = value; else list.splice(i, 1);
     if (st.others) st.others[p[0]] = list;
   }
   st.cvRev = (st.cvRev || 0) + 1;
-  res.json({ ok: true, cv, broken: value ? readability.isBroken(value) : false });
+  return "";
+}
+app.post("/api/draft/edit", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  const value = typed(req.body.value), error = editCv(st, String(req.body.path || ""), value);
+  if (error) return res.status(400).json({ error });
+  res.json({ ok: true, cv: st.cv, broken: value ? readability.isBroken(value) : false });
+});
+
+// The same, from the CV page itself (step 4, "Edit on the page").
+app.post("/api/draft/page-edit", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  const b = req.body || {}, found = pageEdit.locate(st.cv, { k: String(b.k || ""), was: b.was, value: typed(b.value), role: b.role });
+  const error = found.error || editCv(st, found.path, found.value);
+  if (error) return res.status(400).json({ error });
+  res.json({ ok: true, cv: st.cv, broken: found.value ? readability.isBroken(found.value) : false });
+});
+app.post("/api/draft/layout", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  st.layout = req.body && req.body.reset ? null : pageEdit.cleanLayout(req.body);
+  st.cvRev = (st.cvRev || 0) + 1;
+  res.json({ ok: true, layout: st.layout });
+});
+// The chosen Stand out design as a page you can type on.
+app.get("/api/edit-view", (req, res) => {
+  const st = S(req), id = String(req.query.design || "");
+  if (!st.cv || !isStandout(id)) return res.status(400).send("Pick a Stand out design first.");
+  const trimmed = sizing.trim(baseCv(st, id), (st.lastStep || {})[id] ?? 6).cv;
+  res.removeHeader("Content-Security-Policy-Report-Only");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.type("html").send(renderStandout(sanitizeForOutput(trimmed), id, { edit: true }));
+});
+
+// A photo for the Stand out designs, shrunk in the browser first. JPEG only.
+app.post("/api/photo", (req, res) => {
+  const st = S(req), data = String((req.body && req.body.data) || "").replace(/^data:image\/jpeg;base64,/, "");
+  if (!data) st.photo = null;
+  else {
+    if (data.length > 1500000 || !/^[A-Za-z0-9+/]+=*$/.test(data) || !data.startsWith("/9j/")) return res.status(400).json({ error: "We couldn't use that picture. Try a different one." });
+    st.photo = { data, type: "image/jpeg" };
+  }
+  st.cvRev = (st.cvRev || 0) + 1;
+  res.json({ ok: true, hasPhoto: !!st.photo });
+});
+
+// Does it work as a piece of marketing? See lib/marketingCheck.js.
+app.get("/api/marketing-check", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  res.json({ ok: true, ...marketingCheck.run(st.cv, st.matchReport || matchReport.build(st.cv, st.gaps), st.layout) });
 });
 
 // Step 4 options: include the skills-match page or not.
@@ -553,6 +616,7 @@ app.get("/api/draft", (req, res) => {
     includeMatch: st.includeMatch !== false,
     pages: st.pages || 0,
     palette: st.palette || null,
+    hasPhoto: !!st.photo,
     matchReport: st.matchReport || matchReport.build(st.cv, st.gaps),
     downloadBlocked: blocked,
     message: blocked
@@ -814,6 +878,7 @@ async function writeAndCheck(st) {
   // What others say, and their three words: exactly as they gave them.
   cv.testimonials = (st.others && st.others.testimonials) || [];
   cv.words = (st.others && st.others.words) || [];
+  cv.moments = (st.others && st.others.moments) || []; // turning points, for The Course
   scrubCv(cv);            // strip mechanical AI clichés
   const broken = readability.gate(cv); // never a sentence with a hole in it
   cvWriter.fillBlankRoles(cv, st.record); // and never a job with nothing under it
@@ -1050,7 +1115,7 @@ app.get("/api/size", async (req, res) => {
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
   try {
     const r = await sized(st, req.query.design || st.designId || designs[0].id);
-    res.json({ ok: true, want: st.pages || 0, pages: r.pages || null, left: r.left, message: r.pages ? sizing.message(r) : "" });
+    res.json({ ok: true, want: st.pages || 0, pages: r.pages || null, left: r.left, message: r.pages ? sizing.message(st.pages ? r : { ...r, want: 0 }) : "" });
   } catch (e) { res.status(500).json({ error: "We couldn't check the length just now." }); }
 });
 

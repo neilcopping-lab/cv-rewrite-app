@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=Anton&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css?v=20261216-plain">
+<link rel="stylesheet" href="/css/styles.css?v=20261216-page">
 <style id="cp-2026-theme">
 :root{--paper:#fff;--tint:#EAF2F5;--ink:#1C2733;--line:#E3E7EA;--muted:#5E6B77}
 body{background:#fff!important;color:#1C2733!important;font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif!important}
@@ -258,6 +258,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
       <div id="cvEdit"></div>
       <div id="reviewBox"></div>
       <div id="matchBox"></div>
+      <div id="mktBox"></div>
       <div class="previewbox nocopy" id="draftPreview"></div>
       <p class="muted" style="font-size:13px;margin:6px 0 0">This is a watermarked preview. Choose a design and download to get the clean, full CV.</p>
       <p style="margin-top:12px"><button type="button" class="btn ghost" id="sevenBtn">See the seven-second read</button></p>
@@ -280,6 +281,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
       <span>Add the skills-match page: the job's requirements in one column, your proof in the other. Untick for a shorter CV.</span>
     </label>
     <div id="scoreChip" class="scorechip" hidden></div>
+    <div id="mktChip" class="scorechip" hidden></div>
     <div class="sizer"><strong id="sizeLabel">Length</strong>
       <div id="sizeRow" role="group" aria-labelledby="sizeLabel">
         <button type="button" data-pages="0" aria-pressed="true">Best fit</button><button type="button" data-pages="1" aria-pressed="false">1 page</button><button type="button" data-pages="2" aria-pressed="false">2 pages</button><button type="button" data-pages="3" aria-pressed="false">3 pages</button><button type="button" data-pages="4" aria-pressed="false">4 pages</button>
@@ -287,7 +289,9 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
       <p class="small muted" style="margin:8px 0 0">Two pages suits most jobs. One works for a first job, and four for a long career where they've asked for detail. We trim words, never the size of the type.</p>
       <div id="sizeNote" class="small" role="status" style="margin-top:8px"></div></div>
     <div class="filters" id="designFilters"></div>
-    <div class="sizer" id="palBox" hidden><strong id="palLabel">Colour</strong><div id="palRow" role="group" aria-labelledby="palLabel"></div></div>
+    <div class="sizer" id="palBox" hidden><strong id="palLabel">Colour</strong><div id="palRow" role="group" aria-labelledby="palLabel"></div>
+      <div class="phrow"><strong>Your photo</strong> <span class="muted small">Optional. In the UK you don't need one, and under 18s should leave it off.</span>
+        <div><label class="btn ghost" for="phFile" style="font-size:14px;padding:9px 16px;cursor:pointer">Choose a photo</label><input type="file" id="phFile" accept="image/*" class="sr-only"> <button type="button" class="btn ghost" id="phOff" hidden style="font-size:14px;padding:9px 16px">Take it off</button> <span id="phMsg" class="small" role="status"></span></div></div></div>
     <div class="design-grid" id="designGrid"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;flex-wrap:wrap">
       <h3 style="margin:0">Preview</h3>
@@ -296,6 +300,10 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
         <span id="designCaption" class="muted" style="min-width:150px;text-align:center;font-size:14px"></span>
         <button class="btn ghost" id="nextDesign" style="padding:6px 12px">Next ›</button>
       </div>
+    </div>
+    <div class="viewtog" id="viewTog" role="group" aria-label="How to look at your CV" hidden>
+      <button type="button" data-view="pdf" aria-pressed="true">See the finished pages</button><button type="button" data-view="edit" aria-pressed="false">Edit on the page</button>
+      <p class="small muted" id="viewNote"></p>
     </div>
     <div class="previewbox nocopy" id="livePreview"></div>
 
@@ -393,7 +401,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
   </div>
 </div>
 
-<script src="/js/app.js?v=20261216-plain"></script>
+<script src="/js/app.js?v=20261216-page"></script>
 <script src="/account/nav.js?v=20261115" defer></script>
 <script src="/account/popup.js?v=20261127b" defer></script>
 <script src="/account/ainudge.js?v=20261121" defer></script>
