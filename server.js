@@ -461,6 +461,8 @@ const drawPdf = async (st, cv, id) => {
 };
 const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}:${id}`;
 // Only the Stand out designs use the photo and the person's own running order.
+// How a design was made to fit: closer spacing, or a section brought back.
+const lookOf = (x) => ({ ...(x && x.snug ? { snug: x.snug } : {}), ...(x && x.extra ? { extra: x.extra } : {}) });
 const baseCv = (st, id) => ({ ...st.cv, palette: st.palette || null, ...(!id || isStandout(id) ? { layout: (st.layouts || {})[id || st.designId] || undefined, photo: st.photo && String(st.photo.data || "").length < 6e6 ? st.photo : undefined } : {}), ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
 async function sized(st, id, { draw = false } = {}) {
   const key = sizeKey(st, id), can = isDesigner(id) ? weasyAvailable() : libreAvailable();
@@ -468,15 +470,15 @@ async function sized(st, id, { draw = false } = {}) {
   // Best fit: the Stand out designs open with a page about the person, so theirs is three.
   const wants = st.pages || (isStandout(id) ? 3 : 0);
   let r;
-  if (known && !draw) { r = { ...sizing.trim(baseCv(st, id), known.step), ...known }; if (known.want && known.want <= 2) r.cv.inlineMatch = true; }
-  else if (known) { const t = sizing.trim(baseCv(st, id), known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
+  if (known && !draw) { r = { ...sizing.trim({ ...baseCv(st, id), ...lookOf(known) }, known.step), ...known }; if (known.want && known.want <= 2) r.cv.inlineMatch = true; }
+  else if (known) { const t = sizing.trim({ ...baseCv(st, id), ...lookOf(known) }, known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
   else if (!can || (!wants && !draw)) r = { ...sizing.trim(baseCv(st, id), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
   else {
     r = await sizing.fit(baseCv(st, id), wants, (cv) => drawPdf(st, cv, id), { auto: !st.pages });
     if (r.buf && r.buf.pageFill) st.pageFill = { ...(st.pageFill || {}), [id]: r.buf.pageFill };
     const { step, want, pages, fits } = r;
-    st.sizes = Object.fromEntries([...Object.entries(st.sizes || {}).slice(-30), [key, { step, want, pages, fits }]]);
-    st.lastStep = { ...(st.lastStep || {}), [id]: step };
+    st.sizes = Object.fromEntries([...Object.entries(st.sizes || {}).slice(-30), [key, { step, want, pages, fits, ...lookOf(r.cv) }]]);
+    st.lastStep = { ...(st.lastStep || {}), [id]: step }; st.lastLook = { ...(st.lastLook || {}), [id]: lookOf(r.cv) };
     r.best = !st.pages;
   }
   return { ...r, cv: sanitizeForOutput(r.cv) };
@@ -583,7 +585,7 @@ app.post("/api/draft/layout", (req, res) => {
 app.get("/api/edit-view", (req, res) => {
   const st = S(req), id = String(req.query.design || "");
   if (!st.cv || !isStandout(id)) return res.status(400).send("Pick a Stand out design first.");
-  const trimmed = sizing.trim(baseCv(st, id), (st.lastStep || {})[id] ?? 6).cv;
+  const trimmed = sizing.trim({ ...baseCv(st, id), extra: ((st.lastLook || {})[id] || {}).extra }, (st.lastStep || {})[id] ?? 6).cv;
   res.removeHeader("Content-Security-Policy-Report-Only");
   res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
   res.setHeader("Cache-Control", "private, no-store");
