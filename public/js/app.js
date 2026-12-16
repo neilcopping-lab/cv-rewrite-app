@@ -253,6 +253,10 @@ function renderOthers(found, sounds) {
     <div class="q"><div class="tag">Turning points</div>
       ${tp.map(([a, b], i) => `<div class="tp-row"><label><span class="${i ? "sr-only" : ""}">When, if you like</span><input type="text" data-tp="when" maxlength="18" placeholder="${escAttr(a || "Any time")}"></label><label><span class="${i ? "sr-only" : ""}">What happened, in a few words</span><input type="text" data-tp="what" maxlength="90" placeholder="${escAttr(b)}"></label></div>`).join("")}
       <p class="small muted" style="margin:10px 0 0">You choose what goes on. Years and ages can give away how old you are, so leave them off if you'd rather. Keep anything private to yourself.</p></div>
+    <h3 style="margin:30px 0 4px">Five objects that tell your story</h3>
+    <p class="muted" style="margin:0 0 12px">Think of a small exhibition about you. What would be in it? A key, a football boot, your gran's recipe book. They go on <strong>The Exhibition</strong>. All optional.</p>
+    <div class="q"><div class="tag">Your exhibition</div>
+      ${[["A paper round bag", "Age 13", "My first job. It taught me to turn up"], ["A cracked phone screen", "2021", "I learned to fix it from videos, then fixed everyone else's"], ["A school trophy", "Year 9", "We came last the year before"], ["A mug from my last job", "Northgate", "The team gave it to me when I left"], ["A recipe book", "Home", "It's my gran's, and I can cook all of it"]].map(([a, b, c], i) => `<div class="ob-row"><label><span class="${i ? "sr-only" : ""}">The object</span><input type="text" data-ob="what" maxlength="48" placeholder="${escAttr(a)}"></label><label><span class="${i ? "sr-only" : ""}">When or where</span><input type="text" data-ob="when" maxlength="28" placeholder="${escAttr(b)}"></label><label><span class="${i ? "sr-only" : ""}">What it says about you</span><input type="text" data-ob="why" maxlength="170" placeholder="${escAttr(c)}"></label></div>`).join("")}</div>
     <h3 style="margin:30px 0 4px">As other people see you</h3>
     <p class="muted" style="margin:0 0 12px">A few words from someone you've worked with can say more than anything you write yourself. All optional.</p>
     <div class="q"><div class="tag">In their words</div>
@@ -302,6 +306,7 @@ function wireSounds() {
 function collectOthers() {
   const get = (r, a) => ((r.querySelector(a) || {}).value || "").trim();
   return {
+    objects: $$("#othersBox .ob-row").map((r) => ({ what: get(r, '[data-ob="what"]'), when: get(r, '[data-ob="when"]'), why: get(r, '[data-ob="why"]') })).filter((x) => x.what),
     moments: $$("#othersBox .tp-row").map((r) => ({ when: get(r, '[data-tp="when"]'), what: get(r, '[data-tp="what"]') })).filter((m) => m.what),
     testimonials: $$("#othersBox .oth-q").map((r) => ({ quote: get(r, '[data-oq="quote"]'), name: get(r, '[data-oq="name"]'), role: get(r, '[data-oq="role"]') })).filter((t) => t.quote && t.name),
     words: $$("#slyPicks .oth-w").map((r) => ({ word: r.dataset.word, why: get(r, "input") })).filter((w) => w.word && w.why),
@@ -747,6 +752,23 @@ function renderDesignFilters() {
     `<button type="button" class="chip ${g === active ? "on" : ""}" data-filter="${g}">${g}</button>`).join("");
   host.querySelectorAll("[data-filter]").forEach((b) => (b.onclick = () => { STATE.designFilter = b.dataset.filter; renderDesignGrid(); }));
 }
+// Pick the format by the story, not the colour scheme (Neil, 16 Dec 2026).
+const STORIES = [
+  ["Just starting out", "s-exhibit", "You've got more than you think, it just isn't job titles yet. Five objects show who you are."],
+  ["Changing direction", "s-verbs", "Where you worked matters less than what you can do. This puts what you do first."],
+  ["Coming back to work", "s-verbs", "No hunting for gaps. It leads with what you do, and the dates come later."],
+  ["A long career", "s-course", "Draws the whole route, so it reads as a story, not a list."],
+  ["I know what I'd do there", "s-intent", "Who you are at the top, what you'd do for them at the bottom."],
+  ["My story's the hook", "s-opening", "Your best line gets the whole first page."],
+  ["I'm handing it over in person", "s-zine", "A pocket-sized booklet they'll keep. Take your normal CV too."],
+];
+function renderStories() {
+  let box = $("#storyBox"); if (!box) { box = document.createElement("div"); box.id = "storyBox"; box.className = "sizer"; $("#palBox").before(box); }
+  box.hidden = STATE.kind !== "standout"; if (box.hidden) return;
+  const on = STORIES[STATE.story];
+  box.innerHTML = `<strong id="storyLabel">What's your story?</strong><p class="small muted" style="margin:4px 0 8px">Tell us which sounds like you, and we'll show you the design that tells it best. Or pick any you like.</p><div class="idea-row" role="group" aria-labelledby="storyLabel">${STORIES.map((x, i) => `<button type="button" class="idea" data-story="${i}" aria-pressed="${STATE.story === i}">${escHtml(x[0])}</button>`).join("")}</div>${on && on[1] === STATE.designId ? `<p class="small" role="status" style="margin:8px 0 0"><strong>${escHtml(((STATE.designerTemplates || []).find((t) => t.id === on[1]) || {}).name || "")}.</strong> ${escHtml(on[2])}</p>` : ""}`;
+  box.querySelectorAll("[data-story]").forEach((b) => (b.onclick = () => { STATE.story = +b.dataset.story; selectDesign(STORIES[STATE.story][1]); }));
+}
 function renderDesignGrid() {
   renderDesignFilters();
   const f = STATE.designFilter || "All";
@@ -773,7 +795,7 @@ async function selectDesign(id) {
   livePreview();
 }
 function livePreview() {
-  renderPalettes(); syncView();
+  renderPalettes(); renderStories(); syncView();
   // Tell the server which design is selected (keeps session designId in sync),
   // then show the real rendered PDF - identical to the download.
   api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ designId: STATE.designId }) }).catch(() => {});
@@ -832,7 +854,7 @@ async function loadMarketing() {
     ${[...m.items].sort((a, b) => a.ok - b.ok).map((x) => `<div class="mk-row ${x.ok ? "ok" : ""}"><span class="mk-s">${x.ok ? "Working" : "Worth a look"}</span><div>
       <h4>${escHtml(x.title)}</h4><p>${escHtml(x.text)}</p>
       ${x.quote && !x.ok ? `<p class="mk-q">${escHtml(x.quote)}</p>` : ""}
-      ${(x.lines || []).map((l) => `<button type="button" class="mk-line" data-mk-path="${escAttr(l.path)}"><span>${escHtml(l.text)}</span><b>So what?</b></button>`).join("")}
+      ${(x.lines || []).map((l) => `<button type="button" class="mk-line" data-mk-path="${escAttr(l.path)}"><span>${escHtml(l.text)}</span><b>${escHtml(l.ask || "So what?")}</b></button>`).join("")}
       ${!x.ok && jump[x.go] ? `<button type="button" class="btn ghost mk-go" data-mk="${x.go}">${jump[x.go]}</button>` : ""}
       <details><summary>The idea behind it</summary><p><strong>${escHtml(x.idea)}.</strong> ${escHtml(x.from)}.</p></details></div></div>`).join("")}</div>`;
   const to = (sel) => { const n = document.querySelector(sel); if (n) { n.scrollIntoView({ block: "center" }); if (n.isContentEditable) n.focus(); } };
@@ -1513,7 +1535,7 @@ function renderCvEdit(cv) {
     ${enhBox("skills", 0, { open: "Find more key skills", ask: "Anything you're good at that we've missed? Tell us and we'll add it, or leave this blank and we'll look again at your CV.", go: "Find more key skills", required: false })}
     ${matchRows ? `<p class="small" style="margin:14px 0 4px;font-weight:700">Skills-match page</p><p class="small muted" style="margin:0 0 4px">What the advert asks for, and your proof. To add one, press <strong>I do have this</strong> in your skills match report.</p>${matchRows}` : ""}
     <p class="small" style="margin:14px 0 0;font-weight:700">Career history</p>${roleBlocks}
-    ${(cv.words || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What you're like</p>${cv.words.map((w, i) => lineHtml(`words.${i}.why`, w.why, "you", `Why ${w.word}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(w.word)}:</strong><span class="cq-txt"`)).join("")}` : ""}
+    ${(cv.words || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What you'd get from me</p>${cv.words.map((w, i) => lineHtml(`words.${i}.why`, w.why, "you", `Why ${w.word}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px;max-width:34%">${escHtml(w.claim || w.word)}:</strong><span class="cq-txt"`)).join("")}` : ""}
     ${(cv.testimonials || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What people say about you <span class="muted" style="font-weight:400">(their words, so you can take one off but not change it)</span></p>${cv.testimonials.map((t, i) => lineHtml(`testimonials.${i}.quote`, `${t.quote} (${t.name})`, "you", `What ${t.name} said`).replace('contenteditable="true" role="textbox" aria-multiline="true"', 'data-fixed="1"').replace(chip("you"), "")).join("")}` : ""}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Interests</p>${ints}
     <button type="button" class="btn ghost cq-add" data-path="interests.new" style="padding:4px 2px;font-size:13px">+ Add an interest</button>

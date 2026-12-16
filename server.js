@@ -481,7 +481,7 @@ async function sized(st, id, { draw = false } = {}) {
 // Edit one line of the CV at step 3, in the person's own words. An empty value
 // removes the line. Their edits are theirs (they confirm the CV is true before
 // downloading), so they aren't AI-checked, but they are checked for holes.
-const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(title|company|dates)|education\.(\d+)\.qualification|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.(proof|plan)|testimonials\.(\d+)\.quote|words\.(\d+)\.why|moments\.(\d+)\.what)$/;
+const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(title|company|dates)|education\.(\d+)\.qualification|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.(proof|plan)|testimonials\.(\d+)\.quote|words\.(\d+)\.(?:why|claim|means)|moments\.(\d+)\.what|objects\.(\d+)\.(?:what|why))$/;
 const typed = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 1200);
 // Makes one change. Returns what's wrong, or "" if it went in.
 function editCv(st, path, value) {
@@ -525,13 +525,14 @@ function editCv(st, path, value) {
     if (p[2] === "plan") { if (value) cv.skillsMatch[i].plan = value; else delete cv.skillsMatch[i].plan; }
     else if (value) cv.skillsMatch[i].proof = value; else cv.skillsMatch.splice(i, 1);
   }
-  else if (p[0] === "testimonials" || p[0] === "words" || p[0] === "moments") {
+  else if (p[0] === "testimonials" || p[0] === "words" || p[0] === "moments" || p[0] === "objects") {
     const list = cv[p[0]] || [], i = +p[1];
     if (!list[i]) return "We couldn't find that one.";
     // Someone else's words can be taken off, never rewritten.
     if (p[0] === "testimonials" && value) return "That's somebody else's words, so it can't be changed here. You can take it off.";
-    if (value) list[i][p[0] === "moments" ? "what" : "why"] = value; else list.splice(i, 1);
-    if (st.others) st.others[p[0]] = list;
+    const part = p[2];
+    if (value) { list[i][part] = value; delete list[i].ask; } else if (["claim", "means"].includes(part) || (part === "why" && p[0] === "objects")) delete list[i][part]; else list.splice(i, 1);
+    if (st.others && p[0] !== "words") st.others[p[0]] = list;
   }
   st.cvRev = (st.cvRev || 0) + 1;
   return "";
@@ -848,7 +849,7 @@ function confirmedFacts(st) {
 // out anything broken. Shared by "Write my CV", "Regenerate" and re-checks.
 async function writeAndCheck(st) {
   if (!st.record) st.record = await careerRecord.extract({ cvText: st.cvText, advertText: st.advertText });
-  const answers = [...(st.answers || []), ...confirmedFacts(st)];
+  const answers = [...(st.answers || []), ...testimonials.asAnswers(st.others), ...confirmedFacts(st)];
   const [sot, written] = await Promise.all([
     sourceOfTruth.build({ cvText: st.cvText, answers }),
     cvWriter.write(st),
@@ -877,7 +878,8 @@ async function writeAndCheck(st) {
   applyUserLinks(cv, st); // the user's own links, added after the gate
   // What others say, and their three words: exactly as they gave them.
   cv.testimonials = (st.others && st.others.testimonials) || [];
-  cv.words = (st.others && st.others.words) || [];
+  cv.words = cvWriter.settleWords(cv.words && cv.words.length ? cv.words : (st.others && st.others.words) || [], fab.flags);
+  cv.objects = (st.others && st.others.objects) || []; // five objects, for The Exhibition
   cv.moments = (st.others && st.others.moments) || []; // turning points, for The Course
   scrubCv(cv);            // strip mechanical AI clichés
   const broken = readability.gate(cv); // never a sentence with a hole in it

@@ -3,10 +3,10 @@
 // bar: Improve, move up, move down, hide. Saves as you go.
 (function () {
   var d = document, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
-  var NAMES = { about: "Your opening", results: "Results", experience: "Experience", skills: "Skills", match: "How I match this job", gaps: "What I haven't done yet", like: "What I'm like", said: "What people say", outside: "Outside work", education: "Education", reply: "Let me know either way" };
+  var NAMES = { about: "Your opening", results: "Results", experience: "Experience", skills: "Skills", match: "How I match this job", gaps: "What I haven't done yet", like: "What you'd get from me", said: "What people say", outside: "Outside work", education: "Education", reply: "Let me know either way" };
   var css = d.createElement("style");
   css.textContent = "[data-k]:not([data-lock]){cursor:text;border-radius:2px;outline:1.5px dashed transparent;outline-offset:3px;transition:outline-color .12s}[data-k]:not([data-lock]):hover{outline-color:rgba(20,40,74,.45)}[data-k]:focus{outline:2px solid #1462D9!important;outline-offset:3px;background:#fff;color:#17191C}[data-k]:empty:before{content:'Type here';opacity:.5}.sec,.job,.open{position:relative}"
-    + ".ed{position:absolute;right:0;top:-35px;z-index:20;display:flex;gap:2px;background:#17191C;border-radius:9px;padding:3px;font:500 13px/1 Instrument,system-ui,sans-serif;letter-spacing:0;opacity:0;pointer-events:none;transition:opacity .12s;}.page1>.ed{right:6mm;top:5mm}.job>.ed{background:#3A3F46;top:0}"
+    + ".ed{position:absolute;right:0;top:-35px;z-index:20;display:flex;gap:2px;background:#17191C;border-radius:9px;padding:3px;font:500 13px/1 Instrument,system-ui,sans-serif;letter-spacing:0;opacity:0;pointer-events:none;transition:opacity .12s;}.page1>.ed{right:6mm;top:5mm}.job>.ed{background:#3A3F46;top:21px}"
     + ".sec:hover>.ed,[data-sec=about]:hover>.ed,.job:hover>.ed,.ed:focus-within{opacity:1;pointer-events:auto}@media(hover:none){.ed{opacity:1;pointer-events:auto}}.ed button{font:inherit;color:#fff;background:none;border:0;border-radius:6px;padding:8px 10px;cursor:pointer;white-space:nowrap}.ed button:hover{background:rgba(255,255,255,.18)}.ed button:disabled{opacity:.35;cursor:default}button:focus-visible{outline:3px solid #FF9A3D;outline-offset:1px}"
     + ".sec:hover{box-shadow:0 0 0 5mm #fff,0 0 0 calc(5mm + 1.5px) rgba(20,40,74,.18)}"
     + ".ed-box{position:absolute;left:50%;transform:translateX(-50%);z-index:60;width:min(600px,calc(100vw - 28px));background:#17191C;color:#fff;border-radius:14px;padding:18px 20px;font:400 15px/1.45 Instrument,system-ui,sans-serif;text-align:left;letter-spacing:0}.ed-box label{display:block;font-weight:600;margin-bottom:8px}.ed-box textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border-radius:8px;border:0;color:#17191C;background:#fff;min-height:84px}.ed-box .r{display:flex;gap:10px;margin-top:12px}.ed-box .r button{font:inherit;font-weight:600;border-radius:8px;border:0;padding:10px 16px;cursor:pointer;background:#fff;color:#17191C}.ed-box .r button+button{background:none;color:#fff}.ed-box p{margin:10px 0 0}"
@@ -45,7 +45,7 @@
         el.dataset.was = v; tell(j.cv);
         say(j.broken ? "Saved. That line looks unfinished, so give it another read." : v ? "Saved" : "Taken off");
         // Jobs also show on the timeline, and results in two places.
-        if (!v || /^(title|company|dates|figure|achievement|lead|rest|intent|moment)$/.test(k)) stale = true;
+        if (!v || /^(title|company|dates|figure|achievement|lead|rest|intent|moment|claim|means|object|label)$/.test(k)) stale = true;
         setTimeout(function () { if (stale && !(d.activeElement && d.activeElement.isContentEditable) && !d.querySelector(".ed-box")) redraw(); }, 500);
       }).catch(function (e) { say(e.message, true); el.textContent = was; });
     });

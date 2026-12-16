@@ -148,5 +148,17 @@
       "when": "2015",
       "what": "Ran the village fete in a thunderstorm"
     }
+  ],
+  "objects": [
+    {
+      "what": "A chip van menu",
+      "when": "Age 16",
+      "why": "My first job, at the county show."
+    },
+    {
+      "what": "A broken umbrella",
+      "when": "2015",
+      "why": "From the fete I ran in a thunderstorm. Nobody left."
+    }
   ]
 }
