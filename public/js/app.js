@@ -201,6 +201,7 @@ function renderGaps(g) {
   }
   if (g.note) { const n = $("#gapNote"); n.classList.remove("hidden"); n.textContent = g.note; }
   renderRecord(g.record);
+  renderOthers(g.testimonials || []);
   const reqs = g.requirements || [];
   const covered = reqs.filter((r) => r.status === "covered").length;
   const thin = reqs.filter((r) => r.status === "thin").length;
@@ -209,6 +210,7 @@ function renderGaps(g) {
     ? `<div class="notice">Against the advert, <strong>${covered}</strong> requirements are already covered by your CV, <strong>${thin}</strong> are thin and <strong>${missing}</strong> are missing. We only ask about genuine gaps.</div>`
     : "";
   STATE.questions = [
+    ...(g.aboutYou || []),
     ...(g.priorityQuestions || []).map((q) => ({ ...q, priority: true })),
     ...(g.gapQuestions || []),
     ...(g.sectionQuestions || [])
@@ -219,20 +221,70 @@ function renderGaps(g) {
     return;
   }
   $("#questions").innerHTML =
-    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first ones are about what this job cares about most, so the more real detail you give (how many people, where, what changed), the better your CV. Skip anything that's already on your CV.</p>` +
+    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first few are about <strong>you</strong>, because that's what opens your CV. Then it's what this job cares about most. Stuck? Tap an idea to start a line, then finish it your way. Not done something they want? Say so and say how you'd get there. That honesty is what employers remember.</p>` +
     STATE.questions.map((q, i) => {
-      const tag = q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
+      const tag = q.about ? "The real you" : q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
       const id = q.id || "q" + i;
       return `<div class="q" data-qid="${id}">
         <div class="tag">${tag}</div>
         <div class="qtext">${q.question}</div>
-        <textarea data-answer="${id}" placeholder="Optional - leave blank if it's already on your CV"></textarea>
+        ${(q.ideas || []).length ? `<div class="idea-row" role="group" aria-label="Ideas to get you started"><span class="idea-lead">${q.about ? "Start with:" : "Might be something like:"}</span>${q.ideas.map((t) => `<button type="button" class="idea" data-idea="${id}">${escHtml(t)}</button>`).join("")}</div>` : ""}
+        <textarea data-answer="${id}" rows="4" placeholder="${q.about ? "Say it the way you'd say it out loud" : "Optional. Leave blank if it's already on your CV"}"></textarea>
         <button class="btn ghost" style="font-size:13px;padding:8px 12px" data-rec="${id}">● Record answer</button>
         <span class="muted" data-recs="${id}"></span>
       </div>`;
     }).join("");
+  wireIdeas("#questions");
   wireRecordButtons("#questions");
   storyPickers("#questions [data-answer]");
+}
+
+// ── As other people see you (16 Dec 2026) ──
+// Their words go on exactly as written. Your words need a reason each.
+const WORDS = ["Calm", "Straight-talking", "Curious", "Stubborn", "Kind", "Fussy", "Quick", "Steady", "Funny", "Nosy", "Brave", "Patient"];
+function renderOthers(found) {
+  const box = $("#othersBox"); if (!box) return;
+  const q = (t, i) => `<div class="oth-q" ${i && !t.quote ? "hidden" : ""}>
+      <label>Their words, exactly as they wrote them<textarea rows="3" data-oq="quote" placeholder="Paste a LinkedIn recommendation, a line from an old boss, a thank-you from a customer">${escHtml(t.quote || "")}</textarea></label>
+      <div class="oth-two"><label>Who said it<input data-oq="name" value="${escAttr(t.name || "")}" placeholder="Their name"></label><label>Who they are to you<input data-oq="role" value="${escAttr(t.role || "")}" placeholder="Operations Manager, my boss for six years"></label></div></div>`;
+  const list = [0, 1, 2].map((i) => found[i] || {});
+  box.innerHTML = `<h3 style="margin:30px 0 4px">As other people see you</h3>
+    <p class="muted" style="margin:0 0 12px">You saying you're good is expected. Someone else saying it is proof. All optional.</p>
+    <div class="q"><div class="tag">In their words</div>
+      ${found.length ? `<p style="margin:8px 0">We found ${found.length === 1 ? "this" : "these"} on your CV. Check ${found.length === 1 ? "it's" : "they're"} right.</p>` : ""}
+      ${list.map(q).join("")}
+      <button type="button" class="btn ghost" id="othMore" style="font-size:14px;padding:8px 12px">+ Add another</button>
+      <label class="oth-ok"><input type="checkbox" id="othersOk"><span>These are real, word for word, and the person knows I'm using them (or they're public on LinkedIn).</span></label></div>
+    <div class="q"><div class="tag">You in three words</div>
+      <div class="qtext">Which three words would the people you've worked with pick, and what did you do to earn each one?</div>
+      <div class="idea-row" role="group" aria-label="Words to get you started"><span class="idea-lead">Maybe:</span>${WORDS.map((w) => `<button type="button" class="idea" data-word="${w}">${w}</button>`).join("")}</div>
+      ${[1, 2, 3].map((n) => `<div class="oth-w"><label>Word ${n}<input data-ow="word" maxlength="30"></label><label>Because...<input data-ow="why" maxlength="260" placeholder="The time you proved it"></label></div>`).join("")}
+      <p class="small muted" style="margin:8px 0 0">A word only goes on your CV if you give the why. Anyone can say "reliable".</p></div>`;
+  $("#othMore").onclick = () => { const n = document.querySelector(".oth-q[hidden]"); if (n) { n.hidden = false; n.querySelector("textarea").focus(); } if (!document.querySelector(".oth-q[hidden]")) $("#othMore").hidden = true; };
+  $$("#othersBox [data-word]").forEach((b) => (b.onclick = () => {
+    const rows = $$("#othersBox .oth-w"), r = rows.find((x) => !x.querySelector('[data-ow="word"]').value.trim()); if (!r) return;
+    r.querySelector('[data-ow="word"]').value = b.dataset.word; b.classList.add("used"); r.querySelector('[data-ow="why"]').focus();
+  }));
+}
+function collectOthers() {
+  const get = (r, a) => ((r.querySelector(a) || {}).value || "").trim();
+  return {
+    testimonials: $$("#othersBox .oth-q").map((r) => ({ quote: get(r, '[data-oq="quote"]'), name: get(r, '[data-oq="name"]'), role: get(r, '[data-oq="role"]') })).filter((t) => t.quote && t.name),
+    words: $$("#othersBox .oth-w").map((r) => ({ word: get(r, '[data-ow="word"]'), why: get(r, '[data-ow="why"]') })).filter((w) => w.word && w.why),
+  };
+}
+
+// Tap an idea: it starts a new line in the box for the person to finish. One
+// they never finish is thrown away by the server, so a tap can't become a claim.
+function wireIdeas(scope) {
+  $$(`${scope} .idea`).forEach((b) => (b.onclick = () => {
+    const ta = document.querySelector(`[data-answer="${b.dataset.idea}"]`); if (!ta) return;
+    const start = `${b.textContent}: `;
+    if (!ta.value.includes(start.trim())) ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + start;
+    b.classList.add("used");
+    ta.focus(); const at = ta.value.indexOf(start) + start.length; ta.setSelectionRange(at, at);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
 }
 
 // ── STEP 2 ──
@@ -247,7 +299,8 @@ $("#go2").onclick = async () => {
     }).filter((a) => a.answer);
     STATE.answers = answers;
     const record = collectRecord();
-    const body = { answers };
+    const body = { answers, others: collectOthers() };
+    if (body.others.testimonials.length && !$("#othersOk").checked) { prog.fail("Please tick the box under the quotes to say they're real and you're happy to share them, or clear them."); return; }
     if (record) { body.record = record; body.headline = record.currentTitle; }
     const j = await runJob("/api/generate", body);
     STATE.cv = j.cv; STATE.pendingDraft = j; prog.done(); showStep(3);
@@ -358,10 +411,10 @@ function renderMatchReport(m) {
   const label = { strong: "Strong match", partial: "Partial match", gap: "Gap" };
   const rows = m.rows.map((r, i) => `<div class="mr-row">
       <span class="mr-pill ${r.status}">${label[r.status]}</span>
-      <div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}${r.byYou ? ' <span class="enh-you">From what you told us</span>' : ""}</div>` : ""}
+      <div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}${r.byYou ? ` <span class="enh-you">${r.owned ? "Owned up to on your CV, with your plan" : "From what you told us"}</span>` : ""}</div>` : ""}
         ${r.status !== "strong" ? enhBox("match", i, {
-          open: r.status === "gap" ? "I do have this" : "I can show this better",
-          ask: `How do you meet "${r.requirement}"? Give a real example: where it was, what you did and what happened.`,
+          open: r.status === "gap" ? (r.owned ? "Change my answer" : "I do have this, or here's my plan") : "I can show this better",
+          ask: r.status === "gap" ? `"${r.requirement}". Done it? Give a real example. Not done it? Tell us the closest thing you have done, and your cherry on top: how you'd get up to speed.` : `How do you meet "${r.requirement}"? Give a real example: where it was, what you did and what happened.`,
           go: "Add it to my CV", required: true }) : ""}
       </div>
     </div>`).join("");
@@ -374,7 +427,7 @@ function renderMatchReport(m) {
       <div class="mr-score"><b>${m.percent}%</b><span>match</span></div></div>
     <div class="mr-bar" aria-hidden="true"><i style="width:${m.percent}%"></i></div>
     <p class="mr-private">${m.basis === "gaps" ? "Based on your original CV against the advert. " : ""}This is just for you. It isn't added to the CV you send.</p>
-    ${m.partial + m.gap ? `<p class="mr-note" style="margin:0 0 8px">Got experience we've missed? Press <strong>I do have this</strong> on any gap and tell us about it. We'll add it to the skills-match page of your CV, after checking it's all yours.</p>` : ""}
+    ${m.partial + m.gap ? `<p class="mr-note" style="margin:0 0 8px">Got experience we've missed? Tell us on any row below. Not got it? Say so, with how you'd close the gap, and we'll put that on your CV too. An honest "not yet" with a plan beats a gap they find for themselves.</p>` : ""}
     <details${m.total <= 8 || m.gap + m.partial ? " open" : ""}><summary>See every requirement</summary>${rows}${gapNote}</details>
   </div>`;
   wireEnhance("#matchBox");
@@ -568,7 +621,7 @@ async function loadDesigns() {
     STATE.designs = j.designs || [];
     STATE.designerTemplates = j.designerTemplates || [];
   }
-  STATE.kind = STATE.kind || (isDesignerId(STATE.designId) ? "designer" : "word");
+  STATE.kind = STATE.kind || (isStandoutId(STATE.designId) ? "standout" : isDesignerId(STATE.designId) ? "designer" : "word");
   STATE.designId = STATE.designId || STATE.designs[0].id;
   wireTemplateToggle();
   const pv = $("#prevDesign"), nx = $("#nextDesign");
@@ -595,12 +648,17 @@ function stepDesign(dir) {
   livePreview();
 }
 function isDesignerId(id) { return (STATE.designerTemplates || []).some((t) => t.id === id); }
-function currentList() { return STATE.kind === "designer" ? (STATE.designerTemplates || []) : STATE.designs; }
+const isStandoutId = (id) => (STATE.designerTemplates || []).some((t) => t.id === id && t.tier === "standout");
+function currentList() {
+  const d = STATE.designerTemplates || [];
+  return STATE.kind === "standout" ? d.filter((t) => t.tier === "standout") : STATE.kind === "designer" ? d.filter((t) => t.tier !== "standout") : STATE.designs;
+}
 function wireTemplateToggle() {
-  const w = $("#tplWord"), d = $("#tplDesigner");
+  const w = $("#tplWord"), d = $("#tplDesigner"), so = $("#tplStandout");
+  if (so) so.onclick = () => switchKind("standout");
   if (w) w.onclick = () => switchKind("word");
   if (d) d.onclick = () => switchKind("designer");
-  [["word", w], ["designer", d]].forEach(([k, b]) => {
+  [["word", w], ["designer", d], ["standout", so]].forEach(([k, b]) => {
     if (!b) return; const on = STATE.kind === k;
     b.style.background = on ? "var(--gold)" : ""; b.style.color = on ? "#161F29" : ""; b.style.borderColor = on ? "var(--gold)" : "";
   });
@@ -610,9 +668,11 @@ function switchKind(kind) {
   STATE.kind = kind;
   STATE.designId = (currentList()[0] || {}).id;
   const wb = document.querySelector('[data-dl="docx"]');
-  if (wb) wb.style.display = kind === "designer" ? "none" : "";
+  if (wb) wb.style.display = kind === "word" ? "" : "none";
   const note = $("#tplNote");
-  if (note) note.innerHTML = kind === "designer"
+  if (note) note.innerHTML = kind === "standout"
+    ? '<strong style="color:var(--cream)">Stand out</strong> - for sending straight to a person. Press the links inside: they work. If you\'re uploading to a job site, send the ATS-safe PDF instead, because the software that reads those wants it plain.'
+    : kind === "designer"
     ? '<strong style="color:var(--cream)">Designer</strong> - premium, print-ready PDF (with an ATS-safe PDF too). Not editable, and Word isn\'t available for these.'
     : '<strong style="color:var(--cream)">Word / ATS</strong> - fully editable, best for online application portals. Downloads as Word, PDF and an ATS-safe version.';
   STATE.designFilter = "All";
@@ -635,7 +695,7 @@ function renderDesignFilters() {
   const host = $("#designFilters");
   if (!host) return;
   // Filters only help the larger Word tier; the 5 designer templates don't need them.
-  if (STATE.kind === "designer") { host.innerHTML = ""; return; }
+  if (STATE.kind !== "word") { host.innerHTML = ""; return; }
   const present = new Set(currentList().map(groupOf));
   const groups = ["All", ...GROUP_ORDER.filter((g) => present.has(g))];
   const active = STATE.designFilter || "All";
@@ -650,7 +710,7 @@ function renderDesignGrid() {
   $("#designGrid").innerHTML = list.map((d) =>
     `<div class="design-card ${d.id === STATE.designId ? "sel" : ""}" data-d="${d.id}">
       <img class="thumb" src="/img/thumbs/${d.id}.png" alt="${d.name}" data-fade-on-error>
-      <span class="pdf-badge">${STATE.kind === "designer" ? "PDF" : "WORD"}</span>
+      <span class="pdf-badge">${STATE.kind === "word" ? "WORD" : "PDF"}</span>
       <div class="meta"><h4>${d.name}</h4><p>${d.description}</p></div>
     </div>`).join("");
   $$("[data-d]").forEach((c) => (c.onclick = () => selectDesign(c.dataset.d)));
@@ -1332,7 +1392,7 @@ function renderCvEdit(cv) {
   }).join("");
   const skills = (cv.skills || []).map((s, i) => lineHtml(`skills.${i}.proof`, `${s.proof}`, (cv.skillSources || [])[i] || "cv", `Proof for ${s.skill}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(s.skill)}:</strong><span class="cq-txt"`)).join("");
   const nSkills = (cv.skills || []).length;
-  const matchRows = (cv.skillsMatch || []).map((m, i) => lineHtml(`skillsMatch.${i}.proof`, m.proof, "cv", `Proof for ${m.requirement}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(m.requirement)}:</strong><span class="cq-txt"`).replace(/<span style="flex:none;margin-top:2px"><span class="cq-src[\s\S]*?<\/span><\/span>/, "")).join("");
+  const matchRows = (cv.skillsMatch || []).map((m, i) => lineHtml(`skillsMatch.${i}.proof`, m.proof, "cv", `Proof for ${m.requirement}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(m.requirement)}${m.status === "gap" ? " (not yet)" : m.status === "partial" ? " (partly)" : ""}:</strong><span class="cq-txt"`).replace(/<span style="flex:none;margin-top:2px"><span class="cq-src[\s\S]*?<\/span><\/span>/, "") + (m.plan ? lineHtml(`skillsMatch.${i}.plan`, m.plan, "answer", `Your plan for ${m.requirement}`).replace('<span class="cq-txt"', `<em style="flex:none;margin-top:2px">How I'd close it:</em><span class="cq-txt"`) : "")).join("");
   const ints = (cv.interests || []).map((t, i) => lineHtml(`interests.${i}`, t, (cv.interestSources || [])[i] || "cv", `Interest ${i + 1}`)).join("");
   box.innerHTML = `<div class="q" style="padding:16px;margin-top:16px">
     <div class="tag">Your CV, line by line</div>
@@ -1341,12 +1401,14 @@ function renderCvEdit(cv) {
     ${lineHtml("header.targetRole", (cv.header && cv.header.targetRole) || "", cv.headlineSource || "cv", "The line under your name").replace(/<button[\s\S]*?<\/button>/, "")}
     <p class="small" style="margin:12px 0 4px;font-weight:700">Opening paragraph</p>
     ${lineHtml("personalStatement", cv.personalStatement || "", cv.statementBy === "you" ? "you" : "written", "Opening paragraph").replace(/<button[\s\S]*?<\/button>/, "")}
-    ${enhBox("statement", 0, { open: "Doesn't sound quite like you? Tell us more", ask: "Tell us a bit more about you: what you do, what you care about in your work, and why this job. Write it the way you'd say it.", go: "Rewrite my opening paragraph", required: true })}
+    ${enhBox("statement", 0, { open: "Doesn't sound quite like you? Tell us more", ask: "Forget your job title. Tell us something real about you, what you stand for and what that looks like at work. Write it the way you'd say it.", go: "Rewrite my opening paragraph", required: true })}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Key skills <span class="muted" style="font-weight:400">(${nSkills})</span></p>${skills}
     <button type="button" class="btn ghost cq-add" data-path="skills.new" data-placeholder="Skill: a line of proof, e.g. Team leadership: ran a team of six at Halton" style="padding:4px 2px;font-size:13px">+ Add a skill</button>
     ${enhBox("skills", 0, { open: "Find more key skills", ask: "Anything you're good at that we've missed? Tell us and we'll add it, or leave this blank and we'll look again at your CV.", go: "Find more key skills", required: false })}
     ${matchRows ? `<p class="small" style="margin:14px 0 4px;font-weight:700">Skills-match page</p><p class="small muted" style="margin:0 0 4px">What the advert asks for, and your proof. To add one, press <strong>I do have this</strong> in your skills match report.</p>${matchRows}` : ""}
     <p class="small" style="margin:14px 0 0;font-weight:700">Career history</p>${roleBlocks}
+    ${(cv.words || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">You in three words</p>${cv.words.map((w, i) => lineHtml(`words.${i}.why`, w.why, "you", `Why ${w.word}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(w.word)}:</strong><span class="cq-txt"`)).join("")}` : ""}
+    ${(cv.testimonials || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What people say about you <span class="muted" style="font-weight:400">(their words, so you can take one off but not change it)</span></p>${cv.testimonials.map((t, i) => lineHtml(`testimonials.${i}.quote`, `${t.quote} (${t.name})`, "you", `What ${t.name} said`).replace('contenteditable="true" role="textbox" aria-multiline="true"', 'data-fixed="1"').replace(chip("you"), "")).join("")}` : ""}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Interests</p>${ints}
     <button type="button" class="btn ghost cq-add" data-path="interests.new" style="padding:4px 2px;font-size:13px">+ Add an interest</button>
     <p class="small muted" id="cvEditMsg" role="status" style="margin:8px 0 0"></p>
@@ -1430,6 +1492,7 @@ async function saveLine(path, value) {
 }
 function wireCvEdit() {
   $$("#cvEdit .cq-txt").forEach((el) => {
+    if (el.dataset.fixed) { el.removeAttribute("tabindex"); return; }
     el.dataset.was = el.textContent;
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el.blur(); } });
     el.addEventListener("blur", async () => {

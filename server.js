@@ -33,6 +33,9 @@ const resolveDesign = (id) => DESIGNER_TEMPLATES.find((t) => t.id === id) || byI
 const payment = require("./lib/payment");
 const email = require("./lib/email");
 const matchReport = require("./lib/matchReport");
+const aboutYou = require("./lib/aboutYou");
+const testimonials = require("./lib/testimonials");
+const liveCv = require("./lib/liveCv");
 const { dropAlreadyAsked, askedAtStep2 } = require("./lib/askedFilter");
 const db = require("./lib/db");
 const auth = require("./lib/auth");
@@ -51,7 +54,7 @@ function scrubCv(cv) {
     r.responsibilities = (r.responsibilities || []).map((b) => cliches.scrub(b));
     r.achievements = (r.achievements || []).map((a) => cliches.scrub(a));
   });
-  (cv.skillsMatch || []).forEach((m) => { if (m && m.proof) m.proof = cliches.scrub(m.proof); });
+  (cv.skillsMatch || []).forEach((m) => { if (m && m.proof) m.proof = cliches.scrub(m.proof); if (m && m.plan) m.plan = cliches.scrub(m.plan); });
   return cv;
 }
 
@@ -444,7 +447,7 @@ function outCv(st) {
 // Edit one line of the CV at step 3, in the person's own words. An empty value
 // removes the line. Their edits are theirs (they confirm the CV is true before
 // downloading), so they aren't AI-checked, but they are checked for holes.
-const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.proof)$/;
+const EDITABLE = /^(header\.targetRole|personalStatement|experience\.(\d+)\.(responsibilities|achievements)\.(\d+|new)|skills\.(\d+)\.(skill|proof)|skills\.new|interests\.(\d+|new)|skillsMatch\.(\d+)\.(proof|plan)|testimonials\.(\d+)\.quote|words\.(\d+)\.why)$/;
 app.post("/api/draft/edit", (req, res) => {
   const st = S(req);
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
@@ -483,7 +486,16 @@ app.post("/api/draft/edit", (req, res) => {
     else { const i = +p[1]; if (value) { cv.interests[i] = value; cv.interestSources[i] = "you"; } else { cv.interests.splice(i, 1); cv.interestSources.splice(i, 1); } }
   } else if (p[0] === "skillsMatch") {
     const i = +p[1]; if (!cv.skillsMatch[i]) return res.status(400).json({ error: "We couldn't find that row." });
-    if (value) cv.skillsMatch[i].proof = value; else cv.skillsMatch.splice(i, 1);
+    if (p[2] === "plan") { if (value) cv.skillsMatch[i].plan = value; else delete cv.skillsMatch[i].plan; }
+    else if (value) cv.skillsMatch[i].proof = value; else cv.skillsMatch.splice(i, 1);
+  }
+  else if (p[0] === "testimonials" || p[0] === "words") {
+    const list = cv[p[0]] || [], i = +p[1];
+    if (!list[i]) return res.status(400).json({ error: "We couldn't find that one." });
+    // Someone else's words can be taken off, never rewritten.
+    if (p[0] === "testimonials" && value) return res.status(400).json({ error: "That's somebody else's words, so it can't be changed here. You can take it off." });
+    if (value) list[i].why = value; else list.splice(i, 1);
+    if (st.others) st.others[p[0]] = list;
   }
   st.cvRev = (st.cvRev || 0) + 1;
   res.json({ ok: true, cv, broken: value ? readability.isBroken(value) : false });
@@ -700,6 +712,8 @@ app.post("/api/gaps", async (req, res) => {
       fit: st.fit,
       ok: true,
       requirements: st.gaps.requirements || [],
+      aboutYou: st.questions.aboutYou || [],
+      testimonials: testimonials.fromCv(st.cvText),
       gapQuestions: st.questions.gapQuestions || [],
       priorityQuestions: st.questions.priorityQuestions || [],
       sectionQuestions: st.questions.sectionQuestions || [],
@@ -765,6 +779,9 @@ async function writeAndCheck(st) {
   }
   delete cv.statementFirst;
   applyUserLinks(cv, st); // the user's own links, added after the gate
+  // What others say, and their three words: exactly as they gave them.
+  cv.testimonials = (st.others && st.others.testimonials) || [];
+  cv.words = (st.others && st.others.words) || [];
   scrubCv(cv);            // strip mechanical AI clichés
   const broken = readability.gate(cv); // never a sentence with a hole in it
   cvWriter.fillBlankRoles(cv, st.record); // and never a job with nothing under it
@@ -803,7 +820,8 @@ app.post("/api/generate", (req, res) => {
   const st = S(req);
   if (!st.cvText || !st.advertText) return res.status(400).json({ error: "Add your CV and the advert first." });
   if (overGenCap(st)) return res.status(429).json({ error: "rewrite-limit" });
-  st.answers = req.body.answers || st.answers || [];
+  st.answers = aboutYou.cleanAnswers(req.body.answers || st.answers || [], st.questions);
+  if (req.body.others) st.others = testimonials.cleanOthers(req.body.others);
   // The career record as the person checked it at step 2.
   if (req.body.record && st.record) st.record = careerRecord.applyEdits(st.record, req.body.record);
   if (typeof req.body.headline === "string") st.headline = req.body.headline.trim().slice(0, 120) || null;
@@ -995,6 +1013,18 @@ app.get("/api/preview-pdf", async (req, res) => {
   } catch (e) {
     res.status(500).send("Preview error.");
   }
+});
+
+// The Live CV, to try before downloading. It runs its own script and nothing
+// else, walled off from the rest of the site (sandbox), because the page holds
+// whatever the person typed.
+app.get("/api/live", (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).send("Write your CV first.");
+  res.removeHeader("Content-Security-Policy-Report-Only");
+  res.setHeader("Content-Security-Policy", liveCv.POLICY + "; frame-ancestors 'self'; sandbox allow-scripts allow-popups allow-top-navigation-by-user-activation");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.type("html").send(liveCv.renderLive(outCv(st), { preview: true }));
 });
 
 // Buy a credit pack (£5 = 4 CVs, £10 = 10 CVs). Must be signed in.
@@ -1435,6 +1465,14 @@ app.get("/api/download", async (req, res) => {
     const reqId = req.query.design || st.designId || designs[0].id;
     const type = (req.query.type || "docx").toLowerCase();
     const nameSafe = (cleanCv.header?.name || "cv").replace(/[^\w]+/g, "_");
+
+    // ── The Live CV: one web page file that works anywhere. ──
+    if (type === "live") {
+      const page = Buffer.from(liveCv.renderLive(cleanCv));
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${nameSafe}_Live_CV.html"`);
+      return res.send(page);
+    }
 
     // ── Designer templates: PDF only (rendered by weasyprint). ──
     if (isDesigner(reqId)) {

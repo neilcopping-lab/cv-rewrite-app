@@ -24,10 +24,11 @@ test("clean UK CV passes programmatic checks", () => {
   assert.ok(r.ok, JSON.stringify(r.fails));
 });
 
-test("personal statement over 3 sentences is flagged", () => {
-  const cv = { personalStatement: "One. Two. Three. Four.", experience: [], skills: [], education: [], interests: [] };
+test("an overlong opening paragraph is flagged, a Pitch Sandwich isn't", () => {
+  const cv = { personalStatement: "One. Two. Three. Four. Five. Six. Seven.", experience: [], skills: [], education: [], interests: [] };
   const r = checks.run(cv);
-  assert.ok(r.issues.some((i) => /max 3/.test(i.detail)));
+  assert.ok(r.issues.some((i) => /aim for five/.test(i.detail)));
+  assert.ok(!checks.run({ ...cv, personalStatement: "One. Two. Three. Four. Five." }).issues.some((i) => i.type === "statement"));
 });
 
 test("number extraction finds metrics, currency, percentages, years", () => {

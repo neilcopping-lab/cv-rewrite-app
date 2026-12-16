@@ -1,0 +1,142 @@
+{
+ "header": {
+  "name": "Priya Marlow",
+  "targetRole": "Events Manager",
+  "contacts": {
+   "email": "priya.marlow@example.com",
+   "phone": "07700 900456",
+   "location": "Leeds"
+  },
+  "linkedin": "https://linkedin.com/in/example"
+ },
+ "personalStatement": "I once ran a village fete in a thunderstorm and nobody left, which tells you most of what you need to know. Seven years of conferences later, I still like the bit where it could all go wrong. I tell clients the truth early, even when it costs me the easy yes. And I always know the name of whoever's on the cloakroom.",
+ "skills": [
+  {
+   "skill": "Live event delivery",
+   "proof": "Ran 40 conferences a year at Northgate Events, from 60 people to 1,200."
+  },
+  {
+   "skill": "Budgets",
+   "proof": "Held a £600k annual budget and finished three years out of four under it."
+  },
+  {
+   "skill": "Suppliers",
+   "proof": "Renegotiated staging and catering, and kept every supplier but one."
+  },
+  {
+   "skill": "Calm under pressure",
+   "proof": "Moved a 300-person dinner to a new venue in five hours when the power failed."
+  },
+  {
+   "skill": "Training people up",
+   "proof": "Two of my casual stewards now run events of their own."
+  }
+ ],
+ "experience": [
+  {
+   "title": "Senior Event Producer",
+   "company": "Northgate Events",
+   "dates": "2021 to present",
+   "level": "full",
+   "responsibilities": [
+    "Run 40 conferences a year from first call to final invoice.",
+    "Lead a team of five producers."
+   ],
+   "achievements": [
+    "Grew repeat bookings by 35% in two years.",
+    "Cut staging costs by £48k without losing a supplier."
+   ]
+  },
+  {
+   "title": "Event Coordinator",
+   "company": "The Mill Arts Centre",
+   "dates": "2017 to 2021",
+   "level": "full",
+   "responsibilities": [
+    "Looked after weddings, gigs and community days."
+   ],
+   "achievements": [
+    "Sold out 12 Christmas shows in a row."
+   ]
+  },
+  {
+   "title": "Career break",
+   "company": "",
+   "dates": "2016 to 2017",
+   "level": "short",
+   "responsibilities": [
+    "Looked after my dad."
+   ],
+   "achievements": []
+  },
+  {
+   "title": "Front of House Supervisor",
+   "company": "Harbour Hotel",
+   "dates": "2013 to 2016",
+   "level": "full",
+   "responsibilities": [
+    "Ran a front of house team of 14."
+   ],
+   "achievements": [
+    "Took guest scores from 81% to 94%."
+   ]
+  }
+ ],
+ "education": [
+  {
+   "qualification": "BA Events Management",
+   "institution": "Leeds Beckett University",
+   "dates": "2010 to 2013",
+   "grade": "2:1"
+  }
+ ],
+ "interests": [
+  "Cold water swimming, badly",
+  "Volunteer steward at a free festival"
+ ],
+ "skillsMatch": [
+  {
+   "requirement": "Large conference delivery",
+   "status": "strong",
+   "proof": "40 conferences a year at Northgate Events, up to 1,200 people."
+  },
+  {
+   "requirement": "Budget management",
+   "status": "strong",
+   "proof": "£600k a year at Northgate Events."
+  },
+  {
+   "requirement": "Hybrid events",
+   "status": "partial",
+   "proof": "I've run streamed panels at Northgate Events, but not a fully hybrid conference.",
+   "plan": "I'm shadowing a hybrid producer in January."
+  },
+  {
+   "requirement": "Cvent",
+   "status": "gap",
+   "proof": "I've used Eventbrite and Splash every week for four years.",
+   "plan": "I've booked the free Cvent course and I'll finish it before I start."
+  }
+ ],
+ "words": [
+  {
+   "word": "Calm",
+   "why": "I moved a 300-person dinner in five hours when the power failed."
+  },
+  {
+   "word": "Nosy",
+   "why": "I ask one more question than is polite, and it's usually the one that matters."
+  },
+  {
+   "word": "Fair",
+   "why": "I've never left a supplier waiting to be paid."
+  }
+ ],
+ "testimonials": [
+  {
+   "quote": "The only producer I've worked with who rings before there's a problem.",
+   "name": "Sam Okafor",
+   "role": "Client, Northgate Events"
+  }
+ ]
+}
