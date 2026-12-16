@@ -36,6 +36,8 @@ const matchReport = require("./lib/matchReport");
 const aboutYou = require("./lib/aboutYou");
 const testimonials = require("./lib/testimonials");
 const liveCv = require("./lib/liveCv");
+const sizing = require("./lib/sizing");
+const soundsLikeYou = require("./lib/soundsLikeYou");
 const { dropAlreadyAsked, askedAtStep2 } = require("./lib/askedFilter");
 const db = require("./lib/db");
 const auth = require("./lib/auth");
@@ -440,8 +442,31 @@ function publicRecord(r) {
 // What goes into the file: the CV, without the skills-match page if the
 // person has switched it off.
 function outCv(st) {
-  const cv = st.includeMatch === false ? { ...st.cv, skillsMatch: [] } : st.cv;
-  return sanitizeForOutput(cv);
+  return sanitizeForOutput(sizing.trim(baseCv(st), sizing.BEST).cv);
+}
+
+// The finished CV at the length they chose, in one design. Sizing draws the real
+// PDF to count its pages, so what it settled on is remembered per design until
+// the CV changes. Returns { cv, buf?, ...size notes }.
+const drawPdf = async (st, cv, id) => {
+  const clean = sanitizeForOutput(cv);
+  return isDesigner(id) ? renderHtmlPdf(renderDesignerHtml(clean, id)) : docxToPdf(await buildDocx(clean, byId(id), { ats: false, photo: st.photo }));
+};
+const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}:${id}`;
+const baseCv = (st) => (st.includeMatch === false ? { ...st.cv, skillsMatch: [] } : st.cv);
+async function sized(st, id, { draw = false } = {}) {
+  const key = sizeKey(st, id), can = isDesigner(id) ? weasyAvailable() : libreAvailable();
+  const known = st.sizes && st.sizes[key];
+  let r;
+  if (known && !draw) r = { ...sizing.trim(baseCv(st), known.step), ...known };
+  else if (known) { const t = sizing.trim(baseCv(st), known.step); r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
+  else if (!can || (!st.pages && !draw)) r = { ...sizing.trim(baseCv(st), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
+  else {
+    r = await sizing.fit(baseCv(st), st.pages || 0, (cv) => drawPdf(st, cv, id));
+    const { step, want, pages, fits } = r;
+    st.sizes = Object.fromEntries([...Object.entries(st.sizes || {}).slice(-30), [key, { step, want, pages, fits }]]);
+  }
+  return { ...r, cv: sanitizeForOutput(r.cv) };
 }
 
 // Edit one line of the CV at step 3, in the person's own words. An empty value
@@ -505,8 +530,9 @@ app.post("/api/draft/edit", (req, res) => {
 app.post("/api/draft/options", (req, res) => {
   const st = S(req);
   if (typeof req.body.includeMatch === "boolean") st.includeMatch = req.body.includeMatch;
-  st.cvRev = (st.cvRev || 0) + 1;
-  res.json({ ok: true, includeMatch: st.includeMatch !== false });
+  if (req.body.pages !== undefined) st.pages = sizing.size(req.body.pages);
+  else st.cvRev = (st.cvRev || 0) + 1;
+  res.json({ ok: true, includeMatch: st.includeMatch !== false, pages: st.pages || 0 });
 });
 
 app.get("/api/draft", (req, res) => {
@@ -523,6 +549,7 @@ app.get("/api/draft", (req, res) => {
     programmatic: cr.programmatic || null, review: cr.review || {},
     read: st.cv.read || null,
     includeMatch: st.includeMatch !== false,
+    pages: st.pages || 0,
     matchReport: st.matchReport || matchReport.build(st.cv, st.gaps),
     downloadBlocked: blocked,
     message: blocked
@@ -714,6 +741,8 @@ app.post("/api/gaps", async (req, res) => {
       requirements: st.gaps.requirements || [],
       aboutYou: st.questions.aboutYou || [],
       testimonials: testimonials.fromCv(st.cvText),
+      sounds: { pairs: soundsLikeYou.pairs(st.advertText), more: soundsLikeYou.more() },
+      scoreBefore: matchReport.before(st.gaps),
       gapQuestions: st.questions.gapQuestions || [],
       priorityQuestions: st.questions.priorityQuestions || [],
       sectionQuestions: st.questions.sectionQuestions || [],
@@ -985,10 +1014,9 @@ app.get("/api/preview-pdf", async (req, res) => {
     const st = S(req);
     if (!st.cv) return res.status(400).send("No CV to preview yet.");
     const reqId = req.query.design || st.designId || designs[0].id;
-    const clean = outCv(st);
     // Keyed by session as well: the cache is shared by everyone using the app,
     // so without it two people's first CVs could share a preview.
-    const key = `${req.sessionID}:${st.cvVersion || 0}.${st.cvRev || 0}:${reqId}`;
+    const key = `${req.sessionID}:${sizeKey(st, reqId)}`;
     let buf = _pvGet(key);
     // The page shows the preview and counts its pages; if both ask at once, or
     // someone clicks through designs quickly, share one render, not several.
@@ -997,9 +1025,7 @@ app.get("/api/preview-pdf", async (req, res) => {
       const designer = isDesigner(reqId);
       if (designer ? !weasyAvailable() : !libreAvailable()) return res.status(503).send("Preview renderer unavailable.");
       const p = (async () => {
-        const raw = designer
-          ? await renderHtmlPdf(renderDesignerHtml(clean, reqId))
-          : await docxToPdf(await buildDocx(clean, byId(reqId), { ats: false, photo: st.photo }));
+        const { buf: raw } = await sized(st, reqId, { draw: true });
         return watermark(raw); // stamp "PREVIEW" so an un-paid preview is unusable
       })();
       _pvInflight.set(key, p);
@@ -1015,6 +1041,16 @@ app.get("/api/preview-pdf", async (req, res) => {
   }
 });
 
+// How the length came out: what they asked for, what it is, and what's left off.
+app.get("/api/size", async (req, res) => {
+  const st = S(req);
+  if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+  try {
+    const r = await sized(st, req.query.design || st.designId || designs[0].id);
+    res.json({ ok: true, want: st.pages || 0, pages: r.pages || null, left: r.left, message: r.pages ? sizing.message(r) : "" });
+  } catch (e) { res.status(500).json({ error: "We couldn't check the length just now." }); }
+});
+
 // The Live CV, to try before downloading. It runs its own script and nothing
 // else, walled off from the rest of the site (sandbox), because the page holds
 // whatever the person typed.
@@ -1024,7 +1060,7 @@ app.get("/api/live", (req, res) => {
   res.removeHeader("Content-Security-Policy-Report-Only");
   res.setHeader("Content-Security-Policy", liveCv.POLICY + "; frame-ancestors 'self'; sandbox allow-scripts allow-popups allow-top-navigation-by-user-activation");
   res.setHeader("Cache-Control", "private, no-store");
-  res.type("html").send(liveCv.renderLive(outCv(st), { preview: true }));
+  res.type("html").send(liveCv.renderLive(sanitizeForOutput(baseCv(st)), { preview: true }));
 });
 
 // Buy a credit pack (£5 = 4 CVs, £10 = 10 CVs). Must be signed in.
@@ -1441,7 +1477,7 @@ app.get("/api/download", async (req, res) => {
     // Clean any leftover "[MISSING]" placeholders and drop empty entries, so the
     // file is a tidy CV with unanswered gaps simply left out (the fabricated
     // content was already stripped during the honesty check).
-    const cleanCv = outCv(st);
+    const cleanCv = (await sized(st, req.query.design || st.designId || designs[0].id)).cv;
     if (!hasContent(cleanCv)) return res.status(400).json({ error: "There isn't enough content to build a CV yet. Please generate one first." });
 
     const userEmail = currentEmail(req);
@@ -1468,7 +1504,7 @@ app.get("/api/download", async (req, res) => {
 
     // ── The Live CV: one web page file that works anywhere. ──
     if (type === "live") {
-      const page = Buffer.from(liveCv.renderLive(cleanCv));
+      const page = Buffer.from(liveCv.renderLive(sanitizeForOutput(baseCv(st))));
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Content-Disposition", `attachment; filename="${nameSafe}_Live_CV.html"`);
       return res.send(page);

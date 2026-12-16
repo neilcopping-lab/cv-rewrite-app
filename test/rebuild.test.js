@@ -116,7 +116,7 @@ test("output keeps the person's choice of full or short, at any age of role", ()
   const many = Array.from({ length: 8 }, (_, i) => ({ company: "C" + i, title: "T", dates: "2000", responsibilities: ["a", "b", "c", "d", "e"], achievements: ["x", "y"], level: i === 7 ? "full" : "short" }));
   const out = sanitizeForOutput({ header: { name: "N" }, experience: many });
   assert.equal(out.experience[7].responsibilities.length, 5); // old but full
-  assert.equal(out.experience[0].responsibilities.length, 2);  // short
+  assert.equal(out.experience[0].responsibilities.length, 4);  // short: the length chooser trims further (lib/sizing.js)
   assert.equal(out.experience[0].level, undefined);
 });
 
