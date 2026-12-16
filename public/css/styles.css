@@ -240,5 +240,6 @@ label{font-family:var(--font-label);text-transform:uppercase;letter-spacing:.05e
 #othersBox input:not([type=checkbox]),#othersBox textarea{display:block;width:100%;margin-top:4px;font-weight:400;font-size:16px}
 .oth-two{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}.oth-w{display:grid;grid-template-columns:170px 1fr;gap:12px}
 #othersBox .oth-ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:12px}.oth-ok input{width:auto;margin-top:4px}
-.livecv{background:#4B1FD1;color:#fff;border-radius:14px;padding:22px 24px;margin:26px 0}.livecv h3{margin:0 0 6px;color:#D6FF3F}.livecv p{margin:0 0 14px;max-width:44em;color:#fff}.livecv p:last-child{margin:0}
+.livecv{background:#4B1FD1;color:#fff;border-radius:14px;padding:22px 24px;margin:26px 0}.livecv h3{margin:0 0 6px;color:#D6FF3F!important}.livecv p{margin:0 0 14px;max-width:44em;color:#fff}.livecv p:last-child{margin:0}
 @media(max-width:640px){.oth-two,.oth-w{grid-template-columns:1fr;gap:0}}
+#othersBox input[type=text]{padding:11px 12px;border:2px solid #E9DCC8;border-radius:10px;background:#fff;font-family:var(--font-body)}

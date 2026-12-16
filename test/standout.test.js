@@ -72,6 +72,7 @@ test("figures are real ones from the CV, never years, and each points at its job
   const cv = sample(), f = figures(cv);
   assert.deepEqual(f.slice(0, 2).map((x) => x.n), ["35%", "£48k"]);
   f.forEach((x) => assert.ok(x.text.replace(/\s/g, "").includes(x.n)));
+  assert.equal(figures({ experience: [{ achievements: ["Took scores from 81% to 94%."] }] })[0].n, "94%");
   assert.equal(figures({ experience: [{ achievements: ["Joined in 2016"] }] }).length, 0);
   assert.equal(jobFor(cv, "40 conferences a year at Northgate Events"), 0);
   assert.equal(jobFor(cv, "Speaks Welsh"), -1);

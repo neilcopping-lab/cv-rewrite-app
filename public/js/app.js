@@ -246,7 +246,7 @@ function renderOthers(found) {
   const box = $("#othersBox"); if (!box) return;
   const q = (t, i) => `<div class="oth-q" ${i && !t.quote ? "hidden" : ""}>
       <label>Their words, exactly as they wrote them<textarea rows="3" data-oq="quote" placeholder="Paste a LinkedIn recommendation, a line from an old boss, a thank-you from a customer">${escHtml(t.quote || "")}</textarea></label>
-      <div class="oth-two"><label>Who said it<input data-oq="name" value="${escAttr(t.name || "")}" placeholder="Their name"></label><label>Who they are to you<input data-oq="role" value="${escAttr(t.role || "")}" placeholder="Operations Manager, my boss for six years"></label></div></div>`;
+      <div class="oth-two"><label>Who said it<input type="text" data-oq="name" value="${escAttr(t.name || "")}" placeholder="Their name"></label><label>Who they are to you<input type="text" data-oq="role" value="${escAttr(t.role || "")}" placeholder="Operations Manager, my boss for six years"></label></div></div>`;
   const list = [0, 1, 2].map((i) => found[i] || {});
   box.innerHTML = `<h3 style="margin:30px 0 4px">As other people see you</h3>
     <p class="muted" style="margin:0 0 12px">You saying you're good is expected. Someone else saying it is proof. All optional.</p>
@@ -258,7 +258,7 @@ function renderOthers(found) {
     <div class="q"><div class="tag">You in three words</div>
       <div class="qtext">Which three words would the people you've worked with pick, and what did you do to earn each one?</div>
       <div class="idea-row" role="group" aria-label="Words to get you started"><span class="idea-lead">Maybe:</span>${WORDS.map((w) => `<button type="button" class="idea" data-word="${w}">${w}</button>`).join("")}</div>
-      ${[1, 2, 3].map((n) => `<div class="oth-w"><label>Word ${n}<input data-ow="word" maxlength="30"></label><label>Because...<input data-ow="why" maxlength="260" placeholder="The time you proved it"></label></div>`).join("")}
+      ${[1, 2, 3].map((n) => `<div class="oth-w"><label>Word ${n}<input type="text" data-ow="word" maxlength="30"></label><label>Because...<input type="text" data-ow="why" maxlength="260" placeholder="The time you proved it"></label></div>`).join("")}
       <p class="small muted" style="margin:8px 0 0">A word only goes on your CV if you give the why. Anyone can say "reliable".</p></div>`;
   $("#othMore").onclick = () => { const n = document.querySelector(".oth-q[hidden]"); if (n) { n.hidden = false; n.querySelector("textarea").focus(); } if (!document.querySelector(".oth-q[hidden]")) $("#othMore").hidden = true; };
   $$("#othersBox [data-word]").forEach((b) => (b.onclick = () => {
