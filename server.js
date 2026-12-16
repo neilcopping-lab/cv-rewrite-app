@@ -767,6 +767,7 @@ async function writeAndCheck(st) {
   applyUserLinks(cv, st); // the user's own links, added after the gate
   scrubCv(cv);            // strip mechanical AI clichés
   const broken = readability.gate(cv); // never a sentence with a hole in it
+  cvWriter.fillBlankRoles(cv, st.record); // and never a job with nothing under it
   const prog = checks.run(cv);
   const review = { soundsHuman: null, overstatements: [], notes: [] };
   st.checkReport = { fabrication: fab, programmatic: prog, review, removedBroken: broken.length };
