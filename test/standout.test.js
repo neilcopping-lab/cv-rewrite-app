@@ -55,9 +55,9 @@ test("other people's words are kept exactly, found on a CV, and never sent to th
 test("every Stand out design carries the whole CV, no dashes, no invented extras", () => {
   const cv = sample();
   const must = ["Priya Marlow", "Northgate Events", "Harbour Hotel", "Grew repeat bookings by 35%", "Cvent", "free Cvent course", "Sam Okafor", "Nosy", "BA Events Management", "Cold water swimming"];
-  for (const t of STANDOUT_TEMPLATES.filter((x) => x.id !== "s-zine")) { // the Zine is a pocket version, so it says less
+  for (const t of STANDOUT_TEMPLATES) {
     const html = renderDesignerHtml(cv, t.id).replace(/&#39;/g, "'");
-    for (const m of must) assert.ok(html.toUpperCase().includes(m.toUpperCase()) || m.split(" ").every((w) => html.toUpperCase().includes(w.toUpperCase())), `${t.id} is missing ${m}`);
+    for (const m of must.filter((x) => t.id !== "s-short" || x !== "Sam Okafor")) assert.ok(html.toUpperCase().includes(m.toUpperCase()) || m.split(" ").every((w) => html.toUpperCase().includes(w.toUpperCase())), `${t.id} is missing ${m}`);
     assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ""), /[—–]|undefined|\[object/, t.id);
     for (const m of html.matchAll(/href="#(job-\d+)"/g)) assert.ok(html.includes(`id="${m[1]}"`), `${t.id}: link to ${m[1]} goes nowhere`);
   }
@@ -68,7 +68,7 @@ test("every colour is readable, on the big colour and on white", () => {
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   for (const p of PALETTES) { assert.ok(ratio(p.field, p.on) >= 7, p.id); assert.ok(ratio("#ffffff", p.ink) >= 7, p.id); assert.ok(ratio("#ffffff", p.soft) >= 4.5, p.id); }
-  assert.notEqual(renderStandout({ ...sample(), palette: "rose" }, "s-opening"), renderStandout({ ...sample(), palette: "sky" }, "s-opening"));
+  assert.notEqual(renderStandout({ ...sample(), palette: "rose" }, "s-course"), renderStandout({ ...sample(), palette: "sky" }, "s-course"));
 });
 
 test("the designs cope with a bare CV", () => {

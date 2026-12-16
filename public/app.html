@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=Anton&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css?v=20261216-standards">
+<link rel="stylesheet" href="/css/styles.css?v=20261216-eleven">
 <style id="cp-2026-theme">
 :root{--paper:#fff;--tint:#EAF2F5;--ink:#1C2733;--line:#E3E7EA;--muted:#5E6B77}
 body{background:#fff!important;color:#1C2733!important;font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif!important}
@@ -184,6 +184,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
     <p class="muted">Upload a file (PDF or Word) or paste the text. Either works. Files are deleted from our server the moment we've read them.</p>
     <label for="cvText">Your current CV</label>
     <p id="masterLoad" class="hidden" style="margin:0 0 10px;padding:10px 14px;background:#F4FAF6;border:1px solid #CFE3D7;border-radius:10px;font-size:15px"><span id="masterLoadText">You've got a master CV in your account.</span> <button type="button" id="masterLoadBtn" style="margin-left:6px;background:#1F6B45;color:#fff;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer">Use my master CV</button></p>
+    <div id="careerBox" class="notice hidden" style="margin:0 0 12px"></div>
     <input type="file" id="cvFile" aria-label="Upload your current CV (PDF, Word or text file)" accept=".pdf,.docx,.txt">
     <textarea id="cvText" aria-label="Or paste your CV text" placeholder="…or paste your CV text here"></textarea>
     <label for="advertText">The job advert</label>
@@ -309,7 +310,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
 
     <div class="livecv" id="liveCv">
       <h3>Your Live CV</h3>
-      <p>The same CV as an interactive web page. It has a seven-second version, an option to hide your name for a fairer read, an answer to each line of the advert, and a way for a hiring manager to choose what to talk to you about. Send it alongside your normal CV, not instead of it.</p>
+      <p>"Don't read my CV. Ask it." The same CV as a web page they can question. They pick what they need and your proof moves to fit. They paste their company values and see where you've lived them. They type a question, and it only answers with what's on your CV. If it isn't there, it says so. Send it alongside your normal CV, not instead of it.</p>
       <p><a class="btn accent" href="/api/live" target="_blank" rel="noopener">Try your Live CV</a></p>
     </div>
 
@@ -401,7 +402,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
   </div>
 </div>
 
-<script src="/js/app.js?v=20261216-standards"></script>
+<script src="/js/app.js?v=20261216-eleven"></script>
 <script src="/account/nav.js?v=20261115" defer></script>
 <script src="/account/popup.js?v=20261127b" defer></script>
 <script src="/account/ainudge.js?v=20261121" defer></script>

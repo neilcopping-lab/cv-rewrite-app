@@ -45,7 +45,8 @@
       "achievements": [
         "Grew repeat bookings by 35% in two years.",
         "Cut staging costs by £48k without losing a supplier."
-      ]
+      ],
+      "relevance": "high"
     },
     {
       "title": "Event Coordinator",
@@ -57,7 +58,8 @@
       ],
       "achievements": [
         "Sold out 12 Christmas shows in a row."
-      ]
+      ],
+      "relevance": "medium"
     },
     {
       "title": "Career break",
@@ -67,7 +69,8 @@
       "responsibilities": [
         "Looked after my dad."
       ],
-      "achievements": []
+      "achievements": [],
+      "relevance": "low"
     },
     {
       "title": "Front of House Supervisor",
@@ -79,7 +82,8 @@
       ],
       "achievements": [
         "Took guest scores from 81% to 94%."
-      ]
+      ],
+      "relevance": "medium"
     }
   ],
   "education": [
@@ -160,5 +164,118 @@
       "when": "2015",
       "why": "From the fete I ran in a thunderstorm. Nobody left."
     }
-  ]
+  ],
+  "values": [
+    {
+      "value": "Say it early",
+      "theirs": true,
+      "proof": "I rang a client the day a venue double-booked us, with two others already on hold."
+    },
+    {
+      "value": "Look after the crew",
+      "theirs": true,
+      "proof": "I've never left a supplier waiting to be paid."
+    },
+    {
+      "value": "Leave it better",
+      "theirs": false,
+      "proof": "Two of my casual stewards now run events of their own."
+    }
+  ],
+  "story": {
+    "wins": [
+      {
+        "src": "Grew repeat bookings by 35% in two years.",
+        "job": 0,
+        "task": "Get clients to come back",
+        "head": "Repeat bookings up 35%",
+        "plain": "I got more clients to book us again.",
+        "did": "I grew repeat bookings by 35% in two years.",
+        "num": "35%",
+        "unit": "more repeat bookings in two years",
+        "q": "Do clients come back for more?",
+        "daft": "Only to find their umbrella",
+        "jargon": "Optimised customer lifetime value across the events ecosystem"
+      },
+      {
+        "src": "Cut staging costs by £48k without losing a supplier.",
+        "job": 0,
+        "task": "Spend less on staging",
+        "head": "£48k off the staging bill",
+        "plain": "I cut the staging bill and kept the suppliers.",
+        "did": "I cut staging costs by £48k without losing a supplier.",
+        "num": "£48k",
+        "unit": "cut from staging costs",
+        "q": "Can it look after a budget?",
+        "daft": "It keeps it in a biscuit tin",
+        "jargon": "Delivered cost efficiencies through strategic vendor alignment"
+      },
+      {
+        "src": "Took guest scores from 81% to 94%.",
+        "job": 3,
+        "task": "Make guests happier",
+        "head": "Guest scores reach 94%",
+        "plain": "I got the front of house team to look up.",
+        "did": "I took guest scores from 81% to 94%.",
+        "num": "94%",
+        "unit": "guest score, up from 81%",
+        "q": "What did the guests think?",
+        "daft": "They were mostly asleep",
+        "jargon": "Elevated the end-to-end guest journey"
+      },
+      {
+        "src": "Sold out 12 Christmas shows in a row.",
+        "job": 1,
+        "task": "Fill the theatre at Christmas",
+        "head": "Twelve shows, no empty seats",
+        "plain": "I sold out twelve Christmas shows in a row.",
+        "did": "I sold out 12 Christmas shows in a row.",
+        "num": "12",
+        "unit": "Christmas shows sold out",
+        "q": "Can it sell a ticket?",
+        "daft": "It sold one to a goose",
+        "jargon": "Maximised festive engagement touchpoints"
+      },
+      {
+        "src": "Run 40 conferences a year from first call to final invoice.",
+        "job": 0,
+        "task": "Run forty conferences a year",
+        "head": "Forty conferences, start to finish",
+        "plain": "I run forty conferences a year.",
+        "did": "I run 40 conferences a year from first call to final invoice.",
+        "num": "40",
+        "unit": "conferences a year",
+        "q": "How many events can it carry at once?",
+        "daft": "One, if somebody holds the door",
+        "jargon": "Orchestrated large-scale experiential activations"
+      }
+    ],
+    "jobs": [
+      {
+        "job": 0,
+        "key": "senior event producer northgate events 2021 to present",
+        "short": "40 conferences a year, five producers",
+        "matters": "I already do this job at the scale you run it."
+      },
+      {
+        "job": 1,
+        "key": "event coordinator the mill arts centre 2017 to 2021",
+        "short": "Weddings, gigs and community days",
+        "matters": "I can make a small budget look like a big one."
+      },
+      {
+        "job": 2,
+        "key": "career break 2016 to 2017",
+        "short": "Looked after my dad",
+        "matters": "It taught me what matters when the plan goes out of the window."
+      },
+      {
+        "job": 3,
+        "key": "front of house supervisor harbour hotel 2013 to 2016",
+        "short": "A front of house team of 14",
+        "matters": "I learned events from the guest's side of the desk."
+      }
+    ],
+    "zine": "Plan B"
+  }
 }

@@ -3,7 +3,7 @@
 // bar: Improve, move up, move down, hide. Saves as you go.
 (function () {
   var d = document, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
-  var NAMES = { about: "Your opening", results: "Results", experience: "Experience", skills: "Skills", match: "How I match this job", gaps: "What I haven't done yet", like: "What you'd get from me", said: "What people say", outside: "Outside work", education: "Education", reply: "Let me know either way" };
+  var NAMES = { about: "Your opening", results: "Results", experience: "Experience", skills: "Skills", match: "How I match this job", values: "Values", gaps: "What I haven't done yet", like: "What I'm like to work with", said: "What people say", outside: "Outside work", education: "Education", reply: "Let me know either way" };
   var css = d.createElement("style");
   css.textContent = "[data-k]:not([data-lock]){cursor:text;border-radius:2px;outline:1.5px dashed transparent;outline-offset:3px;transition:outline-color .12s}[data-k]:not([data-lock]):hover{outline-color:rgba(20,40,74,.45)}[data-k]:focus{outline:2px solid #1462D9!important;outline-offset:3px;background:#fff;color:#17191C}[data-k]:empty:before{content:'Type here';opacity:.5}.sec,.job,.open{position:relative}"
     + ".ed{position:absolute;right:0;top:-35px;z-index:20;display:flex;gap:2px;background:#17191C;border-radius:9px;padding:3px;font:500 13px/1 Instrument,system-ui,sans-serif;letter-spacing:0;opacity:0;pointer-events:none;transition:opacity .12s;}.page1>.ed{right:6mm;top:5mm}.job>.ed{background:#3A3F46;top:21px}"
@@ -45,7 +45,7 @@
         el.dataset.was = v; tell(j.cv);
         say(j.broken ? "Saved. That line looks unfinished, so give it another read." : v ? "Saved" : "Taken off");
         // Jobs also show on the timeline, and results in two places.
-        if (!v || /^(title|company|dates|figure|achievement|lead|rest|intent|moment|claim|means|object|label)$/.test(k)) stale = true;
+        if (!v || /^(title|company|dates|figure|achievement|lead|rest|intent|moment|claim|means|vproof|j_matters|w_.*)$/.test(k)) stale = true;
         setTimeout(function () { if (stale && !(d.activeElement && d.activeElement.isContentEditable) && !d.querySelector(".ed-box")) redraw(); }, 500);
       }).catch(function (e) { say(e.message, true); el.textContent = was; });
     });
@@ -76,7 +76,7 @@
 
   var secs = $$(".sec[data-sec]"), hidden = (d.body.dataset.hidden || "").split(" ").filter(Boolean);
   var ids = secs.map(function (s) { return s.dataset.sec; });
-  function layout(order, hide) { post("/api/draft/layout", { order: order, hidden: hide }).then(function () { tell(); redraw(); }).catch(function (e) { say(e.message, true); }); }
+  function layout(order, hide) { post("/api/draft/layout", { design: d.body.dataset.design, order: order, hidden: hide }).then(function () { tell(); redraw(); }).catch(function (e) { say(e.message, true); }); }
   function move(i, by) { return function () { var o = ids.slice(), x = o.splice(i, 1)[0]; o.splice(i + by, 0, x); layout(o, hidden); }; }
   secs.forEach(function (s, i) {
     var id = s.dataset.sec, n = NAMES[id];
@@ -97,7 +97,7 @@
   var off = d.createElement("div"); off.className = "ed-off";
   off.innerHTML = "<strong></strong><div></div>"; off.firstChild.textContent = hidden.length ? "Hidden at the moment. Press one to bring it back." : "Every section is showing.";
   hidden.forEach(function (h) { off.lastChild.appendChild(btn("Show " + (NAMES[h] || h), "Show " + (NAMES[h] || h), function () { var o = ids.slice(), at = o.indexOf("reply"); o.splice(at < 0 ? o.length : at, 0, h); layout(o, hidden.filter(function (x) { return x !== h; })); })); });
-  off.lastChild.appendChild(btn("Put everything back in our order", "Put everything back in our order", function () { post("/api/draft/layout", { reset: true }).then(function () { tell(); redraw(); }); }));
+  off.lastChild.appendChild(btn("Put everything back in our order", "Put everything back in our order", function () { post("/api/draft/layout", { design: d.body.dataset.design, reset: true }).then(function () { tell(); redraw(); }); }));
   d.body.appendChild(off);
 
   scale(); addEventListener("resize", scale);

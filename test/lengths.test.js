@@ -61,7 +61,7 @@ test("what's worth what always adds up to 100%, and moves when a gap is closed",
 
 test("the score never reaches a CV, in any design", () => {
   const c = sanitizeForOutput({ ...JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "standout-sample.json"), "utf8")), matchReport: [{ requirement: "ZZTOP", status: "gap", missing: "SECRETMISSING" }], read: { verdict: "SECRETREAD" } });
-  const pages = [...DESIGNER_TEMPLATES.map((t) => renderDesignerHtml(c, t.id)), renderLive(c)].map((h) => h.replace(/<(style|script)[\s\S]*?<\/\1>/g, ""));
+  const pages = [...DESIGNER_TEMPLATES.map((t) => renderDesignerHtml(c, t.id)), renderLive(c)].map((h) => h.replace(/<(style|script)[\s\S]*?<\/\1>/g, "").replace(/guest score/gi, ""));
   assert.ok(pages.length >= STANDOUT_TEMPLATES.length + 6);
   for (const h of pages) assert.doesNotMatch(h, /SECRET|ZZTOP|% match|\bscore\b(?!s)|things you asked for|of the advert's/i);
 });

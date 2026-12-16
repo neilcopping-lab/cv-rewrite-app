@@ -477,6 +477,8 @@ function mountAccounts(app, opts = {}) {
       // Your job hunt and story bank (empty until those tables exist).
       job_hunt: await req.sb.from("job_hunt").select("*").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
       stories: await req.sb.from("stories").select("*").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
+      // Your career file (empty until it's switched on).
+      career_file: await req.sb.from("career_files").select("data, updated_at").eq("user_id", req.user.id).then((r) => (r.data && r.data[0]) || null, () => null),
       saved_documents: docs.map((d) => ({
         type: d.kind_label, title: d.title, job_title: d.job_title, company: d.company,
         file: d.file_name, saved_at: d.created_at,
@@ -559,6 +561,7 @@ function mountAccounts(app, opts = {}) {
 
   // ---- your job hunt and story bank ---------------------------------------------
   require("./jobhunt").mountJobHunt(api, { needUser, writeLimit, requireJson });
+  require("./careerfile").mountCareerFile(api, { needUser, writeLimit, requireJson });
 
   // ---- delete my account --------------------------------------------------------
   api.post("/delete", authLimit, requireJson, needUser, async (req, res) => {

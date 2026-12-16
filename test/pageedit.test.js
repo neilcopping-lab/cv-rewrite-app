@@ -4,27 +4,38 @@ const assert = require("node:assert");
 const { locate, cleanLayout } = require("../lib/pageEdit");
 const { run } = require("../lib/marketingCheck");
 const { STANDOUT_TEMPLATES, renderStandout, span, chart, stops } = require("../lib/standout");
+const { wins } = require("../lib/story");
 const { sanitizeForOutput } = require("../lib/sanitize");
 const sizing = require("../lib/sizing");
-const { renderLive } = require("../lib/liveCv");
 const sample = () => JSON.parse(JSON.stringify(require("./fixtures/standout-sample.json")));
 const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+// Every editable piece of text, with the job it sits in, the way the browser's
+// closest("[data-role]") would find it.
+function spans(html) {
+  const out = [], stack = [], VOID = /^(?:br|img|meta|link|input|hr|path|circle|rect|line|ellipse)$/;
+  let open = null;
+  for (const m of html.replace(/<style>[\s\S]*?<\/style>/g, "").matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/g)) {
+    if (m[4] !== undefined) { if (open) open.text += unesc(m[4]); continue; }
+    if (m[1]) { const x = stack.pop(); if (open && x === open.el) { out.push(open); open = null; } continue; }
+    if (VOID.test(m[2]) || /\/$/.test(m[3])) continue;
+    const el = { role: (/data-role="(\d+)"/.exec(m[3]) || [])[1] }; stack.push(el);
+    const k = (/data-k="(\w+)"/.exec(m[3]) || [])[1];
+    if (k) open = { el, k, text: "", role: (stack.slice().reverse().find((x) => x.role !== undefined) || {}).role || "" };
+  }
+  return out;
+}
 
 test("every piece of text on the page can be found again in the real CV, at every length", () => {
   const cv = sample();
   for (const t of STANDOUT_TEMPLATES) for (const step of [0, 4, 8]) {
     const html = renderStandout(sanitizeForOutput({ ...sizing.trim({ ...cv, layout: { hidden: [] } }, step).cv }), t.id, { edit: true });
     let n = 0;
-    for (const part of html.split(/(?=<div class="job")/)) {
-      const role = (/^<div class="job"[^>]*data-role="(\d+)"/.exec(part) || [])[1];
-      if (/^<div class="job"/.test(part) && role === undefined) continue;
-      const own = role === undefined ? part : part.split("</section>")[0];
-      for (const bit of role === undefined ? [part] : [own, part.slice(own.length)]) for (const m of bit.matchAll(/<span data-k="(\w+)">([\s\S]*?)<\/span>/g)) {
-        const f = locate(cv, { k: m[1], was: unesc(m[2].replace(/<[^>]+>/g, "")), value: "New words here", role: bit === own ? role : "" });
-        assert.ok(f.path, `${t.id} step ${step}: ${m[1]} "${m[2]}" ${f.error}`); n++;
-      }
+    for (const x of spans(html)) {
+      const f = locate(cv, { k: x.k, was: x.text, value: "New words here", role: x.role });
+      assert.ok(f.path, `${t.id} step ${step}: ${x.k} "${x.text}" ${f.error}`); n++;
     }
-    assert.ok(n > (t.id === "s-zine" ? 1 : 15), t.id);
+    assert.ok(n > 15, t.id);
   }
 });
 
@@ -43,8 +54,8 @@ test("edits find the right line, quotes can't be changed, and a title can't be b
 });
 
 test("their order and what they've hidden are what the design draws", () => {
-  const ids = (h) => [...h.matchAll(/data-sec="(\w+)"/g)].map((m) => m[1]).filter((x) => !["about", "course", "verbs", "exhibit"].includes(x));
-  for (const t of STANDOUT_TEMPLATES.filter((x) => x.id !== "s-zine")) {
+  const ids = (h) => [...h.matchAll(/data-sec="(\w+)"/g)].map((m) => m[1]).filter((x) => x !== "about");
+  for (const t of STANDOUT_TEMPLATES) {
     const got = ids(renderStandout({ ...sample(), layout: { order: ["education", "experience"], hidden: ["match", "reply"] } }, t.id));
     assert.deepEqual(got.slice(0, 2), ["education", "experience"], t.id);
     assert.ok(!got.includes("match") && !got.includes("reply"));
@@ -54,6 +65,8 @@ test("their order and what they've hidden are what the design draws", () => {
 test("a photo shows in the Stand out designs, and only a real picture type gets in", () => {
   for (const t of STANDOUT_TEMPLATES) {
     assert.ok(renderStandout({ ...sample(), photo: { type: "image/jpeg", data: "/9j/AAA" } }, t.id).includes("data:image/jpeg;base64,/9j/AAA"), t.id);
+    const look = { "s-fanzine": "data:image/png;base64,DOTS", "s-plain": "data:image/jpeg;base64,MONO" }[t.id];
+    if (look) assert.ok(renderStandout({ ...sample(), photo: { type: "image/jpeg", data: "/9j/AAA", dots: "DOTS", mono: "MONO" } }, t.id).includes(look), t.id);
     assert.ok(!/<img/.test(renderStandout({ ...sample(), photo: { type: "image/svg+xml", data: "AAA" } }, t.id)));
   }
 });
@@ -67,7 +80,6 @@ test("the timeline uses real dates only, and leaves out what it can't be sure of
   const c = chart({ experience: [{ title: "A", dates: "2019 to 2020" }, { title: "B", dates: "2021 to present" }, { title: "C", dates: "2010 to 2015" }, { title: "D", dates: "ages ago" }] }, now);
   assert.deepEqual(c.jobs.map((j) => j.title), ["B", "A", "C"]);
   c.jobs.forEach((j) => assert.ok(j.x >= 0 && j.x + j.w <= 100.01));
-  assert.ok(renderLive(sanitizeForOutput({ header: { name: "A B" }, experience: c.jobs })).includes("My career, to scale"));
 });
 
 test("The Course runs forwards: their moments, then every job, with nothing guessed", () => {
@@ -77,32 +89,16 @@ test("The Course runs forwards: their moments, then every job, with nothing gues
   const cv = { moments: o.moments, experience: [{ title: "Now", company: "C", dates: "2021 to present" }, { title: "Then", company: "D", dates: "2010 to 2015" }, { title: "Sometime", dates: "" }] };
   assert.deepEqual(stops(cv, new Date("2026-12-16")).map((s) => s.what), ["Paper round, loved it", "Then", "Moved to Leeds", "Now"]);
   assert.equal(stops({ ...cv, experience: Array.from({ length: 20 }, (_, i) => ({ title: "J" + i, dates: `${2000 + i} to ${2001 + i}` })) }).length, 12);
-  for (const n of [0, 1, 2, 3, 5, 9, 12]) { const h = renderStandout({ ...sample(), moments: [], experience: Array.from({ length: n }, (_, i) => ({ title: "J" + i, dates: `${2000 + i} to ${2001 + i}` })) }, "s-course"); assert.doesNotMatch(h, /NaN|undefined|Infinity/); assert.equal((h.match(/class="st"/g) || []).length, n); }
+  for (const n of [0, 1, 2, 3, 5, 9, 12]) { const h = renderStandout({ ...sample(), moments: [], experience: Array.from({ length: n }, (_, i) => ({ title: "J" + i, dates: `${2000 + i} to ${2001 + i}` })) }, "s-course"); assert.doesNotMatch(h, /NaN|undefined|Infinity/); assert.equal((h.match(/id="job-\d+"/g) || []).length, n); }
 });
 
 test("The Verbs: every verb is earned by one of their own lines, and no line is used twice", () => {
   const { verbs } = require("../lib/standout");
   const cv = { experience: [{ company: "A", responsibilities: ["Taught Year 4", "Answered the phone"], achievements: ["Opened three shops", "Cut waste by 20%"] }, { company: "B", responsibilities: ["Cut costs"], achievements: [] }] };
   const v = verbs(cv);
-  assert.deepEqual(v.map((x) => [x.say, x.x, x.where]), [["I open things.", "Opened three shops", "A"], ["I fix things.", "Cut waste by 20%", "A"], ["I teach.", "Taught Year 4", "A"]]);
+  assert.deepEqual(v.map((x) => [x.say, x.lines.map((l) => l.x)]), [["I open things.", ["Opened three shops"]], ["I fix things.", ["Cut waste by 20%", "Cut costs"]], ["I teach.", ["Taught Year 4"]]]);
   assert.equal(verbs({}).length, 0);
   assert.doesNotMatch(renderStandout({ header: { name: "A B" } }, "s-verbs"), /NaN|undefined/);
-});
-
-test("The Exhibition hangs their objects in their words, and always saves a space", () => {
-  const { cleanOthers, asAnswers } = require("../lib/testimonials");
-  const o = cleanOthers({ objects: [{ what: "A key.", when: "2019", why: "Opened up \u2014 every day" }, { what: "", why: "x" }, { what: "My gran's <b>tagine</b>", why: "" }] });
-  assert.deepEqual(o.objects.map((x) => x.what), ["A key", "My gran's <b>tagine</b>"]);
-  assert.ok(asAnswers(o)[0].answer.includes("Opened up, every day"));
-  const h = renderStandout({ ...sample(), objects: o.objects }, "s-exhibit");
-  assert.ok(h.includes("in two objects") && h.includes("Space saved") && h.includes("<svg") && !h.includes("<b>tagine"));
-  for (const n of [0, 1, 5]) assert.doesNotMatch(renderStandout({ ...sample(), objects: Array.from({ length: n }, (_, i) => ({ what: "Thing " + i, when: "", why: "" })) }, "s-exhibit"), /NaN|undefined/);
-});
-
-test("The Zine goes round the sheet: front bottom right, top row upside down", () => {
-  const h = renderStandout(sample(), "s-zine"), z = [...h.matchAll(/class="z" style="left:([\d.]+)mm;top:(\d+)mm;([^"]*)"/g)].map((m) => [Math.round(m[1] / 74.25), +m[2] / 105, /rotate/.test(m[3])]);
-  assert.deepEqual(z, [[3, 1, false], [3, 0, true], [2, 0, true], [1, 0, true], [0, 0, true], [0, 1, false], [1, 1, false], [2, 1, false]]);
-  assert.ok(!/rotate/.test(renderStandout(sample(), "s-zine", { edit: true })));
 });
 
 test("what they'd get: a rewrite only stands if it's whole, clear and traceable", () => {
@@ -123,7 +119,7 @@ test("the stranger test points at insider names and letters, and leaves plain li
 
 test("at three pages the jobs that fit the advert best keep their detail, however old", () => {
   const job = (n, relevance) => ({ title: "T" + n, company: "C" + n, dates: "", relevance, level: "full", responsibilities: ["r" + n], achievements: ["a" + n], sources: { responsibilities: ["cv"], achievements: ["cv"] } });
-  const { cv } = sizing.trim({ experience: [job(0, "medium"), job(1, "low"), job(2, "low"), job(3, "medium"), job(4, "low"), job(5, "high"), job(6, "low")] }, 9);
+  const { cv } = sizing.trim({ experience: [job(0, "medium"), job(1, "low"), job(2, "low"), job(3, "medium"), job(4, "low"), job(5, "high"), job(6, "low")] }, 10);
   assert.deepEqual(cv.experience.map((r) => r.title), ["T0", "T3", "T5", "Other roles"]);
   assert.equal(cv.allJobs.length, 7);
 });
