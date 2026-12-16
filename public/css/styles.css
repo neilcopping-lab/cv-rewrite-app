@@ -240,7 +240,7 @@ label{font-family:var(--font-label);text-transform:uppercase;letter-spacing:.05e
 #othersBox input:not([type=checkbox]),#othersBox textarea{display:block;width:100%;margin-top:4px;font-weight:400;font-size:16px}
 .oth-two{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}.oth-w{display:grid;grid-template-columns:170px 1fr;gap:12px}
 #othersBox .oth-ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:12px}.oth-ok input{width:auto;margin-top:4px}
-.livecv{background:#4B1FD1;color:#fff;border-radius:14px;padding:22px 24px;margin:26px 0}.livecv h3{margin:0 0 6px;color:#D6FF3F!important}.livecv p{margin:0 0 14px;max-width:44em;color:#fff}.livecv p:last-child{margin:0}
+.livecv{background:#14284B;color:#fff;border-radius:14px;padding:22px 24px;margin:26px 0}.livecv h3{margin:0 0 6px;color:#fff!important}.livecv p{margin:0 0 14px;max-width:44em;color:#fff}.livecv p:last-child{margin:0}
 @media(max-width:640px){.oth-two,.oth-w{grid-template-columns:1fr;gap:0}}
 #othersBox input[type=text]{padding:11px 12px;border:2px solid #E9DCC8;border-radius:10px;background:#fff;font-family:var(--font-body)}
 
@@ -255,3 +255,4 @@ label{font-family:var(--font-label);text-transform:uppercase;letter-spacing:.05e
 .scorechip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;background:#17191C;color:#fff;border-radius:12px;padding:10px 16px;margin:0 0 14px;font-size:15px}.scorechip[hidden]{display:none}.scorechip b{font-size:20px}.scorechip i{font-size:13px;margin-left:auto}.scorechip .btn{background:#fff;color:#17191C}
 .sizer{margin:4px 0 18px}#sizeRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#sizeRow button{font:inherit;font-weight:700;font-size:15px;text-transform:none;letter-spacing:normal;background:#fff;color:#17191C;border:2px solid #E9DCC8;border-radius:10px;padding:11px 18px;cursor:pointer}#sizeRow button[aria-pressed=true]{background:#17191C;color:#fff;border-color:#17191C}
 @media(max-width:640px){#slyPicks .oth-w{grid-template-columns:minmax(0,1fr) 36px}#slyPicks label{grid-column:1/-1}.scorechip i{margin-left:0}}
+#palRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#palBox[hidden]{display:none}#palRow button{font:inherit;font-weight:700;font-size:15px;text-transform:none;letter-spacing:normal;display:flex;align-items:center;background:#fff;color:#17191C;border:2px solid #E9DCC8;border-radius:10px;padding:9px 16px 9px 11px;cursor:pointer}#palRow i{width:15px;height:24px;display:block}#palRow i:first-child{border-radius:5px 0 0 5px}#palRow i+i{border-radius:0 5px 5px 0;margin-right:10px}#palRow button[aria-pressed=true]{border-color:#17191C;box-shadow:inset 0 0 0 1px #17191C}#palRow button:focus-visible{outline:3px solid #E07A1F;outline-offset:2px}

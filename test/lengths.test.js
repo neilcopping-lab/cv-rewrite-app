@@ -20,14 +20,15 @@ const lineCount = (c) => c.experience.reduce((t, r) => t + r.responsibilities.le
 test("trimming never drops a job, a line they wrote, or an honest gap, and lists the rest", () => {
   for (let s = 0; s < sizing.STEPS.length - 1; s++) {
     const { cv: c, left } = sizing.trim(cv(), s);
-    assert.equal(c.experience.length, 7);
+    const shown = JSON.stringify(c.experience);
+    for (let n = 0; n < 7; n++) assert.ok(shown.includes(`T${n}`) && shown.includes(`C${n}`), `job ${n} still shows at step ${s}`);
     c.experience.forEach((r) => assert.ok(r.responsibilities.length + r.achievements.length >= 1));
-    assert.ok(c.experience[1].responsibilities.includes("r1.5"), "their own line stays at step " + s);
+    assert.ok(shown.includes("r1.5"), "their own line stays at step " + s);
     assert.ok(c.skillsMatch.some((m) => m.status === "gap"), "the gap stays at step " + s);
-    assert.equal(lineCount(c) + left.filter((x) => /: [ra]\d/.test(x)).length, 56);
+    assert.equal((shown.match(/"[ra]\d\.\d"/g) || []).length + left.filter((x) => /: [ra]\d/.test(x)).length, 56);
     c.experience.forEach((r) => assert.equal(r.sources.responsibilities.length, r.responsibilities.length));
   }
-  assert.ok(sizing.trim(cv(), 8).left.includes("Skills match: gap")); // one page: off, but said
+  assert.ok(sizing.trim(cv(), sizing.STEPS.length - 1).left.includes("Skills match: gap")); // one page: off, but said
 });
 
 test("results outlast day-to-day lines, and the first lines outlast the last", () => {

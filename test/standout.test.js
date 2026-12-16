@@ -63,6 +63,14 @@ test("every Stand out design carries the whole CV, no dashes, no invented extras
   }
 });
 
+test("every colour is readable: white on the deep, the accent on white and on its tint", () => {
+  const { PALETTES } = require("../lib/standout");
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const p of PALETTES) { assert.ok(ratio("#ffffff", p.deep) >= 7, p.id); assert.ok(ratio("#ffffff", p.accent) >= 4.5, p.id); assert.ok(ratio(p.tint, p.accent) >= 4.5, p.id); }
+  assert.notEqual(renderStandout({ ...sample(), palette: "plum" }, "s-cover"), renderStandout({ ...sample(), palette: "navy" }, "s-cover"));
+});
+
 test("the designs cope with a bare CV", () => {
   for (const t of STANDOUT_TEMPLATES) assert.doesNotMatch(renderStandout(sanitizeForOutput({ header: { name: "A B" }, experience: [{ title: "Cleaner" }] }), t.id).replace(/<style>[\s\S]*?<\/style>/, ""), /undefined|null|NaN/);
   assert.doesNotMatch(renderLive(sanitizeForOutput({ header: { name: "A B" } })).replace(/<(style|script)[\s\S]*?<\/\1>/g, ""), /undefined|NaN/);

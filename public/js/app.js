@@ -207,7 +207,7 @@ function renderGaps(g) {
   const thin = reqs.filter((r) => r.status === "thin").length;
   const missing = reqs.filter((r) => r.status === "missing").length;
   $("#reqSummary").innerHTML = reqs.length
-    ? `<div class="notice">Against the advert, <strong>${covered}</strong> requirements are already covered by your CV, <strong>${thin}</strong> are thin and <strong>${missing}</strong> are missing. We only ask about genuine gaps.${typeof g.scoreBefore === "number" ? ` Your CV is at about <strong>${g.scoreBefore}%</strong> for this job right now. Let's move that.` : ""}</div>`
+    ? `<div class="notice">Against the advert, <strong>${covered}</strong> requirements are already covered by your CV, <strong>${thin}</strong> are thin and <strong>${missing}</strong> are missing. We only ask about genuine gaps.${typeof g.scoreBefore === "number" ? ` Your CV is at about <strong>${g.scoreBefore}%</strong> for this job right now.` : ""}</div>`
     : "";
   STATE.questions = [
     ...(g.aboutYou || []),
@@ -221,9 +221,9 @@ function renderGaps(g) {
     return;
   }
   $("#questions").innerHTML =
-    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first few are about <strong>you</strong>, because that's what opens your CV. Then it's what this job cares about most. Stuck? Tap an idea to start a line, then finish it your way. Not done something they want? Say so and say how you'd get there. That honesty is what employers remember.</p>` +
+    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first few are about <strong>you</strong>, because that's what opens your CV. Then it's what this job cares about most. Stuck? Tap an idea to start a line, then finish it your way. If there's something you haven't done, say so and say how you'd get there. Employers respect a straight answer.</p>` +
     STATE.questions.map((q, i) => {
-      const tag = q.about ? "The real you" : q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
+      const tag = q.about ? (q.section || "About you") : q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
       const id = q.id || "q" + i;
       return `<div class="q" data-qid="${id}">
         <div class="tag">${tag}</div>
@@ -248,7 +248,7 @@ function renderOthers(found, sounds) {
       <div class="oth-two"><label>Who said it<input type="text" data-oq="name" value="${escAttr(t.name || "")}" placeholder="Their name"></label><label>Who they are to you<input type="text" data-oq="role" value="${escAttr(t.role || "")}" placeholder="Operations Manager, my boss for six years"></label></div></div>`;
   const list = [0, 1, 2].map((i) => found[i] || {});
   box.innerHTML = `<h3 style="margin:30px 0 4px">As other people see you</h3>
-    <p class="muted" style="margin:0 0 12px">You saying you're good is expected. Someone else saying it is proof. All optional.</p>
+    <p class="muted" style="margin:0 0 12px">A few words from someone you've worked with can say more than anything you write yourself. All optional.</p>
     <div class="q"><div class="tag">In their words</div>
       ${found.length ? `<p style="margin:8px 0">We found ${found.length === 1 ? "this" : "these"} on your CV. Check ${found.length === 1 ? "it's" : "they're"} right.</p>` : ""}
       ${list.map(q).join("")}
@@ -256,10 +256,10 @@ function renderOthers(found, sounds) {
       <label class="oth-ok"><input type="checkbox" id="othersOk"><span>These are real, word for word, and the person knows I'm using them (or they're public on LinkedIn).</span></label></div>
     <div class="q"><div class="tag">Skills and behaviours</div>
       <div class="qtext">What sounds most like you?</div>
-      <p class="muted" style="margin:4px 0 10px">Pick one from each pair. Both or neither is fine too. There's no right answer, so go with what's true, not what they want to hear.</p>
+      <p class="muted" style="margin:4px 0 10px">Pick one from each pair. Both or neither is fine too. There's no right answer, so choose what's true of you.</p>
       <div class="sly">${((sounds && sounds.pairs) || []).map((p) => `<div class="sly-pair" role="group" aria-label="${escAttr(p[0].tick)}, or ${escAttr(p[1].tick)}">${p.map((x) => slyBtn(x)).join('<span class="sly-or" aria-hidden="true">or</span>')}</div>`).join("")}</div>
       ${sounds && sounds.more.length ? `<details class="sly-more"><summary>See ${sounds.more.length} more, or add your own words</summary><div class="idea-row">${sounds.more.map((x) => slyBtn(x)).join("")}</div>
-        <div class="sly-own"><label>Your own word<input type="text" id="slyOwn" maxlength="40" placeholder="Nosy, in a good way"></label><button type="button" class="btn ghost" id="slyAdd" style="padding:10px 16px">Add it</button></div></details>` : ""}
+        <div class="sly-own"><label>Your own word<input type="text" id="slyOwn" maxlength="40" placeholder="For example, curious"></label><button type="button" class="btn ghost" id="slyAdd" style="padding:10px 16px">Add it</button></div></details>` : ""}
       <div id="slyPicks" aria-live="polite"></div></div>`;
   wireSounds();
   $("#othMore").onclick = () => { const n = document.querySelector(".oth-q[hidden]"); if (n) { n.hidden = false; n.querySelector("textarea").focus(); } if (!document.querySelector(".oth-q[hidden]")) $("#othMore").hidden = true; };
@@ -274,7 +274,7 @@ function wireSounds() {
   const draw = (focus) => {
     const kept = new Map($$("#slyPicks .oth-w").map((r) => [r.dataset.word, r.querySelector("input").value]));
     $$("#othersBox [data-sly]").forEach((b) => b.setAttribute("aria-pressed", picks.includes(b.dataset.sly) ? "true" : "false"));
-    box.innerHTML = picks.length ? `<p class="sly-h"><strong>Now prove it.</strong> One real time for each. Without one it stays off your CV, because anyone can say "reliable".</p>` +
+    box.innerHTML = picks.length ? `<p class="sly-h"><strong>Give a real example of each.</strong> It only goes on your CV if there's an example behind it.</p>` +
       picks.map((w, i) => `<div class="oth-w" data-word="${escAttr(w)}"><label for="sly${i}">${escHtml(w)}</label><input type="text" id="sly${i}" maxlength="260" placeholder="The time you showed it"><button type="button" class="sly-x" aria-label="Take off ${escAttr(w)}">&times;</button></div>`).join("") : "";
     $$("#slyPicks .oth-w").forEach((r) => {
       r.querySelector("input").value = kept.get(r.dataset.word) || "";
@@ -284,7 +284,7 @@ function wireSounds() {
   };
   const toggle = (w) => {
     if (picks.includes(w)) picks = picks.filter((x) => x !== w);
-    else if (picks.length >= SLY_MAX) { const h = box.querySelector(".sly-h"); if (h) h.innerHTML = `<strong>That's five, which is plenty.</strong> Take one off to swap it.`; return; }
+    else if (picks.length >= SLY_MAX) { const h = box.querySelector(".sly-h"); if (h) h.innerHTML = `<strong>You can choose up to five.</strong> Take one off to swap it.`; return; }
     else picks.push(w);
     draw();
   };
@@ -429,6 +429,7 @@ function renderDraft(j) {
   previewDraft();
   const im = $("#includeMatch"); if (im && typeof j.includeMatch === "boolean") im.checked = j.includeMatch;
   if (typeof j.pages === "number") STATE.pages = j.pages;
+  if (j.palette) STATE.palette = j.palette;
   syncSize();
 }
 
@@ -460,10 +461,10 @@ function renderMatchReport(m) {
     <div class="mr-bar" aria-hidden="true"><i style="width:${m.percent}%"></i></div>
     <p class="mr-private"><strong>Only you can see this score.</strong> It's our estimate, it stays here, and it never goes on your CV.</p>
     ${todo.length ? `<h4 class="mr-h">What would take you from ${m.percent}% to 100%</h4>
-    <p class="mr-note" style="margin:0 0 8px">You don't need 100% to apply, and hardly anyone has it. Start at the top, where it counts most. Only add what's true.</p>${todo.map(row).join("")}` : ""}
-    ${done.length ? `<details style="margin-top:12px"><summary>What you've already nailed (${done.length})</summary>${done.map((r) => `<div class="mr-row"><span class="mr-pill strong">Strong</span><div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}</div>` : ""}</div></div>`).join("")}</details>` : ""}
+    <p class="mr-note" style="margin:0 0 8px">You don't need 100% to apply. Start at the top, where it counts most, and only add what's true.</p>${todo.map(row).join("")}` : ""}
+    ${done.length ? `<details style="margin-top:12px"><summary>Already strong (${done.length})</summary>${done.map((r) => `<div class="mr-row"><span class="mr-pill strong">Strong</span><div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}</div>` : ""}</div></div>`).join("")}</details>` : ""}
   </div>`;
-  const chip = $("#scoreChip"); if (chip) { chip.hidden = false; chip.innerHTML = `Your match: <b>${m.percent}%</b>${todo.length ? `<span>Biggest win: ${escHtml(todo[0].requirement)}, +${todo[0].worth}%</span>` : ""}<button type="button" class="btn ghost" id="scoreBack" style="font-size:13px;padding:6px 12px">Raise my score</button><i>Not shown on your CV</i>`; $("#scoreBack").onclick = () => { showStep(3); $("#matchBox").scrollIntoView({ block: "start" }); }; }
+  const chip = $("#scoreChip"); if (chip) { chip.hidden = false; chip.innerHTML = `Your match: <b>${m.percent}%</b>${todo.length ? `<span>Worth the most: ${escHtml(todo[0].requirement)}, +${todo[0].worth}%</span>` : ""}<button type="button" class="btn ghost" id="scoreBack" style="font-size:13px;padding:6px 12px">See what's missing</button><i>Not shown on your CV</i>`; $("#scoreBack").onclick = () => { showStep(3); $("#matchBox").scrollIntoView({ block: "start" }); }; }
   wireEnhance("#matchBox");
 }
 
@@ -654,6 +655,7 @@ async function loadDesigns() {
     const j = await api("/api/designs");
     STATE.designs = j.designs || [];
     STATE.designerTemplates = j.designerTemplates || [];
+    STATE.palettes = j.palettes || [];
   }
   STATE.kind = STATE.kind || (isStandoutId(STATE.designId) ? "standout" : isDesignerId(STATE.designId) ? "designer" : "word");
   STATE.designId = STATE.designId || STATE.designs[0].id;
@@ -705,7 +707,7 @@ function switchKind(kind) {
   if (wb) wb.style.display = kind === "word" ? "" : "none";
   const note = $("#tplNote");
   if (note) note.innerHTML = kind === "standout"
-    ? '<strong style="color:var(--cream)">Stand out</strong> - for sending straight to a person. Press the links inside: they work. If you\'re uploading to a job site, send the ATS-safe PDF instead, because the software that reads those wants it plain.'
+    ? '<strong style="color:var(--cream)">Stand out</strong> - for sending straight to a person. The links inside work. If you\'re uploading to a job site, use the ATS-safe PDF instead, because the software that reads those needs a plain layout.'
     : kind === "designer"
     ? '<strong style="color:var(--cream)">Designer</strong> - premium, print-ready PDF (with an ATS-safe PDF too). Not editable, and Word isn\'t available for these.'
     : '<strong style="color:var(--cream)">Word / ATS</strong> - fully editable, best for online application portals. Downloads as Word, PDF and an ATS-safe version.';
@@ -763,6 +765,7 @@ async function selectDesign(id) {
   livePreview();
 }
 function livePreview() {
+  renderPalettes();
   // Tell the server which design is selected (keeps session designId in sync),
   // then show the real rendered PDF - identical to the download.
   api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ designId: STATE.designId }) }).catch(() => {});
@@ -1555,6 +1558,18 @@ function renderRead(read) {
     <strong>A hiring manager's read.</strong> ${escHtml(read.verdict || "")}
     ${(read.issues || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer">What they noticed (${read.issues.length})</summary><ul style="margin:6px 0 0 18px">${read.issues.map((x) => `<li>${escHtml(x)}</li>`).join("")}</ul><p class="small muted" style="margin:6px 0 0">We've already fixed repeats and anything that contradicted the rest of your CV. The rest is worth a look in the lines below.</p></details>` : ""}
   </div>`;
+}
+
+// Step 4: which colour, for the Stand out designs and the Live CV.
+function renderPalettes() {
+  const row = $("#palRow"); if (!row) return;
+  $("#palBox").hidden = STATE.kind !== "standout";
+  const d = (STATE.designerTemplates || []).find((t) => t.id === STATE.designId) || {}, on = STATE.palette || d.palette;
+  row.innerHTML = (STATE.palettes || []).map((p) => `<button type="button" data-pal="${p.id}" aria-pressed="${p.id === on}"><i style="background:${p.deep}"></i><i style="background:${p.accent}"></i>${escHtml(p.name)}</button>`).join("");
+  row.querySelectorAll("[data-pal]").forEach((b) => (b.onclick = async () => {
+    STATE.palette = b.dataset.pal; renderPalettes();
+    try { await api("/api/draft/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ palette: STATE.palette }) }); STATE.previewV = (STATE.previewV || 0) + 1; livePreview(); } catch (_) {}
+  }));
 }
 
 // Step 4: how long? It never rewrites the CV, it changes how much shows.

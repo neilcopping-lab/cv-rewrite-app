@@ -25,6 +25,7 @@ const enhance = require("./lib/enhance");
 const proofread = require("./lib/proofread");
 const htmlPreview = require("./lib/htmlPreview");
 const { DESIGNER_TEMPLATES, isDesigner, renderDesignerHtml } = require("./lib/htmlDesigner");
+const { PALETTES } = require("./lib/standout");
 const { renderPdf: renderHtmlPdf, available: weasyAvailable } = require("./lib/htmlToPdf");
 const { sanitizeForOutput, hasContent } = require("./lib/sanitize");
 const coverLetter = require("./lib/coverLetter");
@@ -453,13 +454,13 @@ const drawPdf = async (st, cv, id) => {
   return isDesigner(id) ? renderHtmlPdf(renderDesignerHtml(clean, id)) : docxToPdf(await buildDocx(clean, byId(id), { ats: false, photo: st.photo }));
 };
 const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}:${id}`;
-const baseCv = (st) => (st.includeMatch === false ? { ...st.cv, skillsMatch: [] } : st.cv);
+const baseCv = (st) => ({ ...st.cv, palette: st.palette || null, ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
 async function sized(st, id, { draw = false } = {}) {
   const key = sizeKey(st, id), can = isDesigner(id) ? weasyAvailable() : libreAvailable();
   const known = st.sizes && st.sizes[key];
   let r;
-  if (known && !draw) r = { ...sizing.trim(baseCv(st), known.step), ...known };
-  else if (known) { const t = sizing.trim(baseCv(st), known.step); r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
+  if (known && !draw) { r = { ...sizing.trim(baseCv(st), known.step), ...known }; if (known.want && known.want <= 2) r.cv.inlineMatch = true; }
+  else if (known) { const t = sizing.trim(baseCv(st), known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
   else if (!can || (!st.pages && !draw)) r = { ...sizing.trim(baseCv(st), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
   else {
     r = await sizing.fit(baseCv(st), st.pages || 0, (cv) => drawPdf(st, cv, id));
@@ -530,9 +531,10 @@ app.post("/api/draft/edit", (req, res) => {
 app.post("/api/draft/options", (req, res) => {
   const st = S(req);
   if (typeof req.body.includeMatch === "boolean") st.includeMatch = req.body.includeMatch;
+  if (PALETTES.some((p) => p.id === req.body.palette)) st.palette = req.body.palette;
   if (req.body.pages !== undefined) st.pages = sizing.size(req.body.pages);
-  else st.cvRev = (st.cvRev || 0) + 1;
-  res.json({ ok: true, includeMatch: st.includeMatch !== false, pages: st.pages || 0 });
+  else if (req.body.palette === undefined) st.cvRev = (st.cvRev || 0) + 1;
+  res.json({ ok: true, includeMatch: st.includeMatch !== false, pages: st.pages || 0, palette: st.palette || null });
 });
 
 app.get("/api/draft", (req, res) => {
@@ -550,6 +552,7 @@ app.get("/api/draft", (req, res) => {
     read: st.cv.read || null,
     includeMatch: st.includeMatch !== false,
     pages: st.pages || 0,
+    palette: st.palette || null,
     matchReport: st.matchReport || matchReport.build(st.cv, st.gaps),
     downloadBlocked: blocked,
     message: blocked
@@ -987,7 +990,7 @@ app.post("/api/drop-flags", (req, res) => {
 });
 
 // ─── Step 4, designs, preview, pay, download ───────────────────────────────
-app.get("/api/designs", (req, res) => res.json({ designs, designerTemplates: DESIGNER_TEMPLATES }));
+app.get("/api/designs", (req, res) => res.json({ designs, designerTemplates: DESIGNER_TEMPLATES, palettes: PALETTES }));
 
 app.post("/api/preview", (req, res) => {
   const st = S(req);
@@ -1014,9 +1017,9 @@ app.get("/api/preview-pdf", async (req, res) => {
     const st = S(req);
     if (!st.cv) return res.status(400).send("No CV to preview yet.");
     const reqId = req.query.design || st.designId || designs[0].id;
-    // Keyed by session as well: the cache is shared by everyone using the app,
+    // Keyed by session (and colour) as well: the cache is shared by everyone using the app,
     // so without it two people's first CVs could share a preview.
-    const key = `${req.sessionID}:${sizeKey(st, reqId)}`;
+    const key = `${req.sessionID}:${st.palette || ""}:${sizeKey(st, reqId)}`;
     let buf = _pvGet(key);
     // The page shows the preview and counts its pages; if both ask at once, or
     // someone clicks through designs quickly, share one render, not several.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=Anton&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css?v=20261216-lengths">
+<link rel="stylesheet" href="/css/styles.css?v=20261216-plain">
 <style id="cp-2026-theme">
 :root{--paper:#fff;--tint:#EAF2F5;--ink:#1C2733;--line:#E3E7EA;--muted:#5E6B77}
 body{background:#fff!important;color:#1C2733!important;font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif!important}
@@ -280,13 +280,14 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
       <span>Add the skills-match page: the job's requirements in one column, your proof in the other. Untick for a shorter CV.</span>
     </label>
     <div id="scoreChip" class="scorechip" hidden></div>
-    <div class="sizer"><strong id="sizeLabel">How long do you want it?</strong>
+    <div class="sizer"><strong id="sizeLabel">Length</strong>
       <div id="sizeRow" role="group" aria-labelledby="sizeLabel">
         <button type="button" data-pages="0" aria-pressed="true">Best fit</button><button type="button" data-pages="1" aria-pressed="false">1 page</button><button type="button" data-pages="2" aria-pressed="false">2 pages</button><button type="button" data-pages="3" aria-pressed="false">3 pages</button><button type="button" data-pages="4" aria-pressed="false">4 pages</button>
       </div>
-      <p class="small muted" style="margin:8px 0 0">Two suits most jobs. One is for first jobs, four is for long careers where they've asked for detail. We cut words, never the size of the type.</p>
+      <p class="small muted" style="margin:8px 0 0">Two pages suits most jobs. One works for a first job, and four for a long career where they've asked for detail. We trim words, never the size of the type.</p>
       <div id="sizeNote" class="small" role="status" style="margin-top:8px"></div></div>
     <div class="filters" id="designFilters"></div>
+    <div class="sizer" id="palBox" hidden><strong id="palLabel">Colour</strong><div id="palRow" role="group" aria-labelledby="palLabel"></div></div>
     <div class="design-grid" id="designGrid"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;flex-wrap:wrap">
       <h3 style="margin:0">Preview</h3>
@@ -300,7 +301,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
 
     <div class="livecv" id="liveCv">
       <h3>Your Live CV</h3>
-      <p>The same CV as a web page you can send. It plays itself in seven seconds, can be read blind with your name hidden, answers the advert line by line, and lets a hiring manager build your interview by pressing the bits they like. Send it alongside your normal CV, not instead of it.</p>
+      <p>The same CV as an interactive web page. It has a seven-second version, an option to hide your name for a fairer read, an answer to each line of the advert, and a way for a hiring manager to choose what to talk to you about. Send it alongside your normal CV, not instead of it.</p>
       <p><a class="btn accent" href="/api/live" target="_blank" rel="noopener">Try your Live CV</a></p>
     </div>
 
@@ -392,7 +393,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
   </div>
 </div>
 
-<script src="/js/app.js?v=20261216-lengths"></script>
+<script src="/js/app.js?v=20261216-plain"></script>
 <script src="/account/nav.js?v=20261115" defer></script>
 <script src="/account/popup.js?v=20261127b" defer></script>
 <script src="/account/ainudge.js?v=20261121" defer></script>
