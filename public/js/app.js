@@ -844,10 +844,28 @@ if ($("#phFile")) $("#phFile").onchange = async (e) => {
 };
 if ($("#phOff")) $("#phOff").onclick = () => setPhoto("");
 
+// Our standards: does it say enough? Each thin part has a box right there to
+// fill it (Neil, 16 Dec 2026: white space should be words that sell you).
+function renderStandards(s) {
+  let box = $("#stdBox"); if (!box) { box = document.createElement("div"); box.id = "stdBox"; $("#mktBox").before(box); }
+  if (!s) { box.innerHTML = ""; return; }
+  const open = new Set([...box.querySelectorAll(".enh-panel:not(.hidden)")].map((x) => x.id)); if (open.size) return; // they're typing
+  const todo = s.items.filter((x) => !x.ok), done = s.items.filter((x) => x.ok);
+  box.innerHTML = `<div class="mk"><h3>Does it say enough?</h3>
+    <p>White space never got anyone an interview. ${todo.length ? `Your CV meets <strong>${s.met} of our ${s.total}</strong> standards. Here's what would make it stronger. We write it up, check it's true to what you told us, and put it straight in.` : "Your CV meets every one of our standards. It's full, it's specific and it's all yours."}</p>
+    ${STATE.stdMsg ? `<p class="${STATE.stdMsg.ok ? "enh-ok" : "enh-warn"}" role="status"><strong>${escHtml(STATE.stdMsg.text)}</strong></p>` : ""}
+    ${todo.map((x) => `<div class="mk-row"><span class="mk-s">Needs more</span><div><h4>${escHtml(x.title)}</h4><p>${escHtml(x.text)}</p>
+      ${x.fix.map((f) => f.kind === "lost" ? `<p class="mk-q"><strong>${escHtml(f.label)}</strong> ${escHtml(f.text)}</p>` : `<div class="std-fix"><strong>${escHtml(f.label)}</strong>${enhBox(f.kind, f.index, { open: "Add more here", ask: f.ask, go: "Put it in my CV", required: f.kind !== "skills" }).replace(/enh-(\w+)-(\d+)/g, "std-$1-$2")}</div>`).join("")}</div></div>`).join("")}
+    ${done.length ? `<details style="margin-top:12px"><summary>Already there (${done.length})</summary>${done.map((x) => `<p style="margin:8px 0 0"><strong>${escHtml(x.title)}.</strong> ${escHtml(x.text)}</p>`).join("")}</details>` : ""}</div>`;
+  STATE.stdMsg = null;
+  wireEnhance("#stdBox");
+}
+
 // The marketing check: seven well-known marketing ideas, asked of your CV.
 async function loadMarketing() {
   const box = $("#mktBox"); if (!box) return;
   let m; try { m = await api("/api/marketing-check"); } catch (_) { box.innerHTML = ""; return; }
+  renderStandards(m.standards);
   const jump = { statement: "Change my opening", match: "See what they've asked for", others: "Add someone's words" };
   box.innerHTML = `<div class="mk"><h3>Marketing check</h3>
     <p>Your CV is an advert, and you're what it's selling. These are the ideas marketing people have used for years. <strong>${m.working} of ${m.total}</strong> are working on your CV. This is only for you, and none of it goes on your CV.</p>
@@ -1588,6 +1606,7 @@ async function runEnhance(box) {
     const j = await runJob("/api/enhance", { kind, index, note });
     STATE.cv = j.cv;
     if (STATE.pendingDraft) { STATE.pendingDraft.cv = j.cv; STATE.pendingDraft.matchReport = j.matchReport; }
+    if (box.closest("#stdBox")) { box.querySelector(".enh-panel").classList.add("hidden"); STATE.stdMsg = { text: j.message, ok: j.added }; }
     renderMatchReport(j.matchReport);
     renderCvEdit(j.cv); loadMarketing();
     if (j.added) refreshPreviewSoon();
@@ -1676,7 +1695,8 @@ async function writeSizeNote(id) {
   try {
     const j = await api(`/api/size?design=${encodeURIComponent(id)}`);
     if (id !== STATE.designId) return;
-    n.innerHTML = `${escHtml(j.message || "")}${(j.left || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer">${j.left.length} thing${j.left.length > 1 ? "s" : ""} left off to keep it there. Nothing's lost</summary><ul style="margin:6px 0 0 18px">${j.left.map((x) => `<li>${escHtml(x)}</li>`).join("")}</ul></details>` : ""}`;
+    n.innerHTML = `${j.space ? `<p class="spacewarn"><strong>${escHtml(j.space)}</strong> <button type="button" class="btn ghost" id="fillIt" style="font-size:13px;padding:6px 12px">Show me what to add</button></p>` : ""}${escHtml(j.message || "")}${(j.left || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer">${j.left.length} thing${j.left.length > 1 ? "s" : ""} left off to keep it there. Nothing's lost</summary><ul style="margin:6px 0 0 18px">${j.left.map((x) => `<li>${escHtml(x)}</li>`).join("")}</ul></details>` : ""}`;
+    const b = $("#fillIt"); if (b) b.onclick = () => { showStep(3); const s = $("#stdBox"); if (s) s.scrollIntoView({ block: "start" }); };
   } catch (_) { n.textContent = ""; }
 }
 

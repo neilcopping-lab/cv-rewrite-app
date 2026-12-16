@@ -38,6 +38,7 @@ const aboutYou = require("./lib/aboutYou");
 const testimonials = require("./lib/testimonials");
 const pageEdit = require("./lib/pageEdit");
 const marketingCheck = require("./lib/marketingCheck");
+const standards = require("./lib/standards");
 const liveCv = require("./lib/liveCv");
 const sizing = require("./lib/sizing");
 const soundsLikeYou = require("./lib/soundsLikeYou");
@@ -469,7 +470,8 @@ async function sized(st, id, { draw = false } = {}) {
   else if (known) { const t = sizing.trim(baseCv(st, id), known.step); if (known.want && known.want <= 2) t.cv.inlineMatch = true; r = { ...t, ...known, buf: await drawPdf(st, t.cv, id) }; }
   else if (!can || (!wants && !draw)) r = { ...sizing.trim(baseCv(st, id), sizing.BEST), step: sizing.BEST, want: 0, fits: true };
   else {
-    r = await sizing.fit(baseCv(st, id), wants, (cv) => drawPdf(st, cv, id));
+    r = await sizing.fit(baseCv(st, id), wants, (cv) => drawPdf(st, cv, id), { auto: !st.pages });
+    if (r.buf && r.buf.pageFill) st.pageFill = { ...(st.pageFill || {}), [id]: r.buf.pageFill };
     const { step, want, pages, fits } = r;
     st.sizes = Object.fromEntries([...Object.entries(st.sizes || {}).slice(-30), [key, { step, want, pages, fits }]]);
     st.lastStep = { ...(st.lastStep || {}), [id]: step };
@@ -588,7 +590,7 @@ app.post("/api/photo", (req, res) => {
 app.get("/api/marketing-check", (req, res) => {
   const st = S(req);
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
-  res.json({ ok: true, ...marketingCheck.run(st.cv, st.matchReport || matchReport.build(st.cv, st.gaps), st.layout) });
+  res.json({ ok: true, standards: standards.check(st.cv, { cvText: st.cvText, report: st.matchReport || matchReport.build(st.cv, st.gaps) }), ...marketingCheck.run(st.cv, st.matchReport || matchReport.build(st.cv, st.gaps), st.layout) });
 });
 
 // Step 4 options: include the skills-match page or not.
@@ -877,7 +879,8 @@ async function writeAndCheck(st) {
   delete cv.statementFirst;
   applyUserLinks(cv, st); // the user's own links, added after the gate
   // What others say, and their three words: exactly as they gave them.
-  cv.testimonials = (st.others && st.others.testimonials) || [];
+  // The line that fits this job goes first, in their exact words.
+  cv.testimonials = testimonials.rank((st.others && st.others.testimonials) || [], { title: `${st.headline || ""} ${String(st.advertText || "").slice(0, 140)}`, advert: st.advertText });
   cv.words = cvWriter.settleWords(cv.words && cv.words.length ? cv.words : (st.others && st.others.words) || [], fab.flags);
   cv.objects = (st.others && st.others.objects) || []; // five objects, for The Exhibition
   cv.moments = (st.others && st.others.moments) || []; // turning points, for The Course
@@ -1117,7 +1120,9 @@ app.get("/api/size", async (req, res) => {
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
   try {
     const r = await sized(st, req.query.design || st.designId || designs[0].id);
-    res.json({ ok: true, want: st.pages || 0, pages: r.pages || null, left: r.left, message: r.pages ? sizing.message(st.pages ? r : { ...r, want: 0 }) : "" });
+    const id = req.query.design || st.designId || designs[0].id, full = (st.pageFill || {})[id];
+    const space = full ? standards.check(st.cv, { cvText: st.cvText, fill: full }).items.find((x) => x.id === "space") : null;
+    res.json({ ok: true, space: space && !space.ok ? space.text : "", want: st.pages || 0, pages: r.pages || null, left: r.left, message: r.pages ? sizing.message(st.pages ? r : { ...r, want: 0 }) : "" });
   } catch (e) { res.status(500).json({ error: "We couldn't check the length just now." }); }
 });
 
