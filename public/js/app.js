@@ -84,18 +84,21 @@ function startProgress(hostId, estimate, messages) {
   const t0 = Date.now();
   let mi = 0;
   msgEl.textContent = messages[0] || "Working";
+  // Dad jokes, if they'd like some, while the CV itself is being written.
+  const jokes = (hostId === "prog2" || hostId === "prog3") && typeof window !== "undefined" && window.DadJokes ? window.DadJokes.start(host) : null;
   const timer = setInterval(() => {
     const sec = (Date.now() - t0) / 1000;
     secsEl.textContent = Math.floor(sec) + "s";
     const pct = Math.min(92, (1 - Math.exp(-sec / (estimate * 0.55))) * 100);
     fill.style.width = pct.toFixed(1) + "%";
+    if (jokes) jokes.tick(pct.toFixed(1));
     const step = estimate / messages.length;
     if (sec > (mi + 1) * step && mi < messages.length - 1) msgEl.textContent = messages[++mi];
     if (sec > estimate * 1.3) msgEl.textContent = "Almost there, thanks for your patience";
   }, 300);
   return {
-    done() { clearInterval(timer); fill.style.width = "100%"; msgEl.textContent = "Done"; setTimeout(() => { host.innerHTML = ""; }, 600); },
-    fail(m) { clearInterval(timer); host.innerHTML = '<div class="notice">⚠ ' + m + '</div>'; }
+    done() { clearInterval(timer); if (jokes) jokes.done(); fill.style.width = "100%"; msgEl.textContent = "Done"; setTimeout(() => { host.innerHTML = ""; }, 600); },
+    fail(m) { clearInterval(timer); if (jokes) jokes.fail(); host.innerHTML = '<div class="notice">⚠ ' + m + '</div>'; }
   };
 }
 
