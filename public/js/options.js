@@ -337,7 +337,7 @@
     return `<section class="yo-panel yo-report"><h2>Your Options Report: ${esc(r.role.title)}</h2>
       <p class="lead">Just for you. This report never goes to an employer. Your CV is a separate document.</p>
       <h3>Your match: ${r.match.percent}%</h3><div class="bar"><i style="width:${r.match.percent}%"></i></div>
-      <p style="font-size:14.5px;color:#5B5F66">${esc(r.match.how)} Clearly backed up: ${r.match.strong}. Partly: ${r.match.partial}. Not yet: ${r.match.gaps}.</p>
+      <p style="font-size:14.5px;color:#3A3D42">${esc(r.match.how)} Clearly backed up: ${r.match.strong}. Partly: ${r.match.partial}. Not yet: ${r.match.gaps}.</p>
       ${r.strengths.length ? `<h3>What you already bring</h3><ul>${r.strengths.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
       ${r.gaps.length ? `<h3>Your gaps, and how to close them</h3>${r.gaps.map((g) => `<div class="yo-gap"><b>${esc(g.gap)}</b>
         ${g.transferable.length ? `<p style="margin:2px 0;font-size:15px">Strengths that show you could learn this: ${esc(g.transferable.join("; "))}</p>` : ""}
