@@ -1067,7 +1067,7 @@
   var THEMES = (function () {
   var I = "#17191C", G = "#1F6B45", C = "#FFF3E2", O = "#FF9632", Wh = "#FFFFFF", P = "#7C3AED", K = "#E8467C", PL = "#F3ECFF";
   return {
-    kumquat: { name: "Kumquat", dots: [I, G, O],
+    kumquat: { name: "Comquat", dots: [I, G, O],
       card: { bg: "rgba(23,25,28,.9)", text: C, sub: "rgba(255,243,226,.88)", label: O, accent: G, tick: G, mark: C },
       s: { hook: [I, Wh], name: [I, O], role: [C, G], tag: [I, O], skill: [I, C], proof: [C, G], b1: [C, G], b2: [I, C] },
       bar: O, end: { pro: I, social: G, text: C, role: O, roleTag: [I, O], made: "rgba(255,243,226,.8)", logo: "light" },

@@ -8,7 +8,7 @@
     ["Why did the CV go to the gym?", "It wanted stronger verbs."],
     ["What did the interviewer say to the clock?", "Tell me about a time."],
     ["Why did the scarecrow get promoted?", "He was outstanding in his field."],
-    ["What's a kumquat's favourite interview question?", "Where do you see yourself in five pips?"],
+    ["What's a comquat's favourite interview question?", "Where do you see yourself in five pips?"],
     ["Why did the pencil get the job?", "It had a good point."],
     ["Why did the recruiter bring a ladder to work?", "To reach the high-fliers."],
     ["How did the orange ace the interview?", "It really concentrated."],
