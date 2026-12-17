@@ -608,7 +608,7 @@ app.post("/api/photo", async (req, res) => {
 app.get("/api/marketing-check", (req, res) => {
   const st = S(req);
   if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
-  res.json({ ok: true, standards: standards.check(st.cv, { cvText: st.cvText, values: (st.others || {}).values || [], report: st.matchReport || matchReport.build(st.cv, st.gaps) }), ...marketingCheck.run(st.cv, st.matchReport || matchReport.build(st.cv, st.gaps), (st.layouts || {})[st.designId]) });
+  res.json({ ok: true, standards: standards.check(st.cv, { cvText: st.cvText, values: (st.others || {}).values || [], report: st.matchReport || matchReport.build(st.cv, st.gaps) }), ...marketingCheck.run(st.cv, st.matchReport || matchReport.build(st.cv, st.gaps), (st.layouts || {})[st.designId], st.advertText) });
 });
 
 // Step 4 options: include the skills-match page or not.
