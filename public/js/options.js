@@ -336,8 +336,10 @@
     if (r.kind === "beyond") return s7beyond(r, off);
     return `<section class="yo-panel yo-report"><h2>Your Options Report: ${esc(r.role.title)}</h2>
       <p class="lead">Just for you. This report never goes to an employer. Your CV is a separate document.</p>
-      <h3>Your match: ${r.match.percent}%</h3><div class="bar"><i style="width:${r.match.percent}%"></i></div>
-      <p style="font-size:14.5px;color:#3A3D42">${esc(r.match.how)} Clearly backed up: ${r.match.strong}. Partly: ${r.match.partial}. Not yet: ${r.match.gaps}.</p>
+      ${r.fit ? `<h3>Your fit: ${r.fit}%</h3><div class="bar"><i style="width:${r.fit}%"></i></div>
+      <p style="font-size:14.5px;color:#3A3D42">The same number as on your list. It's how close this is to the work you've done, how you like to work and what matters to you. It's an estimate, not a verdict.</p>` : ""}
+      <h3>What the job asks for, and what your CV shows</h3>
+      <p>This job has ${r.match.total} skills and knowledge areas. Your CV and answers clearly show <b>${r.match.strong}</b> and partly show <b>${r.match.partial}</b>. We couldn't see the other <b>${r.match.gaps}</b>. That doesn't mean you can't do them, only that they're not written down yet.</p>
       ${r.strengths.length ? `<h3>What you already bring</h3><ul>${r.strengths.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
       ${r.gaps.length ? `<h3>Your gaps, and how to close them</h3>${r.gaps.map((g) => `<div class="yo-gap"><b>${esc(g.gap)}</b>
         ${g.transferable.length ? `<p style="margin:2px 0;font-size:15px">Strengths that show you could learn this: ${esc(g.transferable.join("; "))}</p>` : ""}

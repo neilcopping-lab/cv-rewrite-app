@@ -25,9 +25,38 @@ test("each person's own trade comes first", () => {
   for (const [who, want] of [["chef", "Chef de partie"], ["shopReturner", "Retailer"], ["developer", "Software developer"], ["warehouseDriver", "HGV driver"]]) assert.equal(go(PEOPLE[who])[0].title, want, who);
 });
 test("the reason given is true: it quotes words that are on the CV", () => {
-  for (const p of Object.values(PEOPLE)) for (const o of go(p)) for (const r of o.reasons) { const m = r.match(/You mention (.*)\.$/) || r.match(/you mention "(.*)"\.$/); if (m) for (const w of m[1].split(/, | and /)) assert.ok(p.personText.toLowerCase().replace(/[^a-z0-9]+/g, " ").includes(w.toLowerCase()), `${w} isn't on the CV`); }
+  for (const p of Object.values(PEOPLE)) for (const o of go(p)) for (const r of o.reasons) { const m = r.match(/(?:Your CV has|You mention) "(.*)"\.$/) || r.match(/You mention (.*)\.$/); if (m) for (const w of m[1].split(/, | and /)) assert.ok(p.personText.toLowerCase().replace(/[^a-z0-9]+/g, " ").includes(w.toLowerCase()), `${w} isn't on the CV`); }
 });
 test("the latest job counts for more, and 'taught myself' isn't teaching", () => {
   assert.equal(field.areas("I taught myself video editing").by["Education and early years"].raw, 0);
 });
 test("no CV at all still gets options", () => { assert.ok(go({ personText: "", traits: [], values: {}, qualification: "gcse" }).length >= 1); });
+const CV = `Sam Example
+Sales Executive, Acme Windows
+June 2025 - present
+• Sell windows to homeowners and look after accounts
+Recruitment Consultant, Example Staffing
+March 2016 to May 2025
+• Placed a marketing manager, a bank manager and three accountants
+• Wrote job adverts and interviewed candidates
+Hotel Manager, The Example Arms
+2004 - 2016
+• Ran a 60 bed hotel, restaurant and bar
+Education
+BA Business, Example University, 2001 to 2004`;
+test("jobs are read from the CV by their dates; people they hired aren't jobs they've done", () => {
+  const j = field.jobs(CV); assert.equal(j.length, 3); assert.match(j[1].heading, /Recruitment Consultant/); assert.equal(j[2].years, 12);
+  const c = field.career(CV); assert.ok(c.years >= 20); assert.ok(c.by["Catering and hospitality"].share > 0.3 && c.by["Business and administration"].share > 0.3); assert.ok(c.by["Legal, finance and accounting"].share < 0.2);
+  const r = go({ personText: CV, traits: [], values: {}, qualification: "degree" }), five = r.slice(0, 2).map(bare).join("; ");
+  assert.match(five, /Hospitality manager/); assert.match(five, /Recruiter/); assert.doesNotMatch(five, /Financial|therap/);
+});
+test("nobody's CV proves everything: plain words on their own back up nothing", () => {
+  const { specMatch } = require("../lib/options/match");
+  const o = { skills: ["Manage the team and support customers to achieve quality standards", "Calibrate a torque wrench before fitting turbine blades", "Cook sauces, soups and stocks to a recipe"], knowledge: ["Principles of planning and organisational policies and procedures"] };
+  const m = specMatch(o, "I managed a team and supported customers. I plan and organise. I follow policies and procedures to quality standards. Cooked soups and sauces from recipes every day.");
+  assert.deepEqual(m.strong, ["Cook sauces, soups and stocks to a recipe"]); assert.ok(m.gaps.includes("Calibrate a torque wrench before fitting turbine blades"));
+});
+test("the number on the report is the number on the list", () => {
+  for (const p of Object.values(PEOPLE)) for (const o of go(p)) { const one = rankByWork(JOBS, p, { only: o.code }).options; assert.equal(one.length, 1); assert.equal(one[0].code, o.code); assert.equal(one[0].fit, o.fit); }
+  const js = require("fs").readFileSync(require("path").join(__dirname, "../public/js/options.js"), "utf8"); assert.doesNotMatch(js, /match\.percent/, "only one percentage anywhere");
+});
