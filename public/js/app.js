@@ -507,6 +507,7 @@ function renderDraft(j) {
   // Hold "Choose a design" until nothing is outstanding, and SAY why, right
   // next to the button (a greyed-out button on its own left people stuck).
   setDesignHold(missing.length);
+  const ok = $("#honestyPassed"); if (ok) ok.hidden = missing.length > 0; // not while there's something to sort out
   // review notes
   const rv = j.review || {};
   const notes = [];
@@ -565,9 +566,11 @@ async function leaveAllAndContinue() {
     const j = await api("/api/drop-flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     STATE.cv = j.cv;
     $("#missingBox").innerHTML = "";
-    $("#checkBanner").innerHTML = '<span>Ready. Pick a design and download.</span>';
-    setDesignHold(0);
-    await goToDesign(sr);
+    const banner = $("#checkBanner");
+    banner.innerHTML = '<strong>Nearly there.</strong> <span id="lastThing" role="status"></span>';
+    setDesignHold(0); const ok = $("#honestyPassed"); if (ok) ok.hidden = false;
+    await goToDesign($("#lastThing"));
+    banner.innerHTML = '<span>Ready. Pick a design and download.</span>';
   } catch (e) { if (sr) busy(sr, false, "⚠ " + e.message); }
 }
 
@@ -1554,7 +1557,7 @@ const FIELD_WORD = { employer: "employer", title: "job title", dates: "dates" };
 
 function roleRow(r, i) {
   const warn = (r.checks || []).length
-    ? `<p class="small" style="margin:6px 0 0;color:#B42318">We couldn't find this exact ${r.checks.map((c) => FIELD_WORD[c] || c).join(" or ")} in your CV. Please check it's right.</p>` : "";
+    ? `<p class="small" style="margin:6px 0 0;color:#B42318">${escHtml(((x) => x.charAt(0).toUpperCase() + x.slice(1))(r.checks.map((c) => FIELD_WORD[c] || c).join(" and ")))}: we couldn't find this in your CV. Please check it, or add it.</p>` : "";
   const why = r.why ? `<p class="small muted" style="margin:6px 0 0">${r.relevance === "high" ? "Very relevant: " : r.relevance === "low" ? "Less relevant: " : ""}${escHtml(r.why)}</p>` : "";
   return `<div class="rec-role" data-rid="${escAttr(r.id)}" style="background:#fff;border:1px solid #E9DCC8;border-radius:14px;padding:12px 14px;margin:10px 0">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
