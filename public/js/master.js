@@ -886,6 +886,8 @@
     b.addEventListener("click", function () { download(b.getAttribute("data-type"), b); });
   });
 
+  // Before a private link is made, anything just typed is saved first.
+  window.cqBeforeLink = flush;
   $("tailor").addEventListener("click", function () { flush().then(function () { location.href = "/app.html?from=master"; }); });
   $("wipe").addEventListener("click", function () {
     var b = $("wipe");

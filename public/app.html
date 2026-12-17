@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=Anton&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css?v=20261217-live">
+<link rel="stylesheet" href="/css/styles.css?v=20261217-link">
 <style id="cp-2026-theme">
 :root{--paper:#fff;--tint:#EAF2F5;--ink:#1C2733;--line:#E3E7EA;--muted:#5E6B77}
 body{background:#fff!important;color:#1C2733!important;font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif!important}
@@ -354,6 +354,7 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
         <button class="btn" data-dl="live">Download Live CV</button>
       </div>
       <p style="margin-top:8px"><span id="s4b" class="muted"></span></p>
+      <div id="live-link" class="ll" data-from="cv" hidden></div>
     </div>
 
     <!-- Cover letter add-on (1 credit) -->
@@ -402,7 +403,8 @@ select{color:#17191C!important;border:1.5px solid #E9DCC8!important}
   </div>
 </div>
 
-<script src="/js/app.js?v=20261217-live"></script>
+<script src="/js/app.js?v=20261217-link"></script>
+<script src="/js/live-link.js?v=20261217" defer></script>
 <script src="/account/nav.js?v=20261115" defer></script>
 <script src="/account/popup.js?v=20261127b" defer></script>
 <script src="/account/ainudge.js?v=20261121" defer></script>

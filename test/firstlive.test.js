@@ -18,6 +18,7 @@ test("a draft never works out how long, and never talks about what's missing fro
   assert.equal(one("I live in Leeds. I've spent four years running The Copper Kettle."), "I live in Leeds.");
   assert.match(one("I ran the place on my own for three months."), /three months/);
   assert.equal(one("I haven't said whether I hold a full licence or have a car."), "");
+  assert.equal(one("I've done cashing up and rotas every week for years."), "I've done cashing up and rotas.");
   assert.match(one("I haven't run a group of sites before, but I've run one."), /haven't run a group/);
 });
 test("letters the advert uses itself aren't called insider talk", () => {

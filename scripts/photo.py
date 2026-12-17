@@ -14,6 +14,11 @@ def b64(im, kind, **kw):
 src = ImageOps.exif_transpose(Image.open(io.BytesIO(sys.stdin.buffer.read())))
 if src.mode in ("RGBA", "LA", "P"):
     src = src.convert("RGBA"); bg = Image.new("RGBA", src.size, "white"); bg.alpha_composite(src); src = bg
+# A clean copy for a web page: smaller, and redrawn so nothing hidden in the file
+# (where and when it was taken, for one) goes with it.
+if "--web" in sys.argv:
+    web = src.convert("RGB"); web.thumbnail((900, 900))
+    print(json.dumps({"web": b64(Image.frombytes("RGB", web.size, web.tobytes()), "JPEG", quality=84)})); sys.exit()
 im = src.convert("L"); im.thumbnail((900, 900))
 im = ImageOps.autocontrast(im, cutoff=1)
 mono = b64(ImageEnhance.Contrast(im).enhance(1.12), "JPEG", quality=86)
