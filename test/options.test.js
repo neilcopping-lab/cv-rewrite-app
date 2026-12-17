@@ -107,9 +107,9 @@ test("occupation codes are found anywhere in a routes answer", () => {
   assert.deepStrictEqual([...codes].sort(), ["OCC0001", "OCC0002"]);
 });
 
-test("O*NET links are only kept when the job titles are close", () => {
+test("O*NET links are only kept when the job titles are close", async () => {
   const occ = [{ title: "Chef de partie", jobTitles: ["Chef"], onet: null }, { title: "Rail engineering technician", jobTitles: [], onet: null }];
-  careers.linkOnet(occ, [{ code: "35-1011.00", title: "Chefs and Head Cooks", titles: ["Chefs and Head Cooks", "Chef"], styles: { "Attention to Detail": 0.8 }, values: {} }]);
+  await careers.linkOnet(occ, [{ code: "35-1011.00", title: "Chefs and Head Cooks", titles: ["Chefs and Head Cooks", "Chef"], styles: { "Attention to Detail": 0.8 }, values: {} }]);
   assert.ok(occ[0].onet && occ[0].onet.code === "35-1011.00");
   assert.strictEqual(occ[1].onet, null);
 });
