@@ -67,7 +67,7 @@ test("what they call themselves counts, an advert pasted into the CV doesn't, an
   const r = go({ personText: cv, traits: [], values: {}, qualification: "hnd" }), by = (x) => r.find((o) => bare(o) === x);
   assert.ok(by("Recruiter") && by("Recruiter").reasons.join().includes("recruitment consultant"), r.map((o) => o.title).join("; "));
   assert.ok(by("Hospitality manager")); assert.ok(!r.some((o) => /something new/.test(o.levelNote) && /Hosp/.test(o.title)), "ten years in hotels isn't something new");
-  const S = "Sales, marketing and procurement"; assert.equal(field.areaOf({ title: "Assistant buyer and assistant merchandiser", route: S }), "Buying"); assert.equal(field.areaOf({ title: "Advanced butcher", route: S }), "Food trades"); assert.equal(field.areaOf({ title: "Marketing manager", route: S }), S);
+  const S = "Sales, marketing and procurement"; assert.equal(field.areaOf({ title: "Assistant buyer and assistant merchandiser", route: S }), "Buying"); assert.equal(field.areaOf({ title: "Buying and merchandising assistant", route: S }), "Buying"); assert.equal(field.areaOf({ title: "Advanced butcher", route: S }), "Food trades"); assert.equal(field.areaOf({ title: "Marketing manager", route: S }), S);
 });
 test("the opening of a CV says what someone is, but not what they'd like to be", () => {
   const tail = "\nShop Assistant, Example Shoes\n2015 - 2020\n• Sold shoes\nOffice Junior, Example Ltd\n2012 - 2015\n• Filing";
