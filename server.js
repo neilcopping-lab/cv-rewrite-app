@@ -11,6 +11,7 @@ const extract = require("./lib/extractText");
 const { transcribe, transcribeWords } = require("./lib/transcribe");
 const gapEngine = require("./lib/gapEngine");
 const theJob = require("./lib/theJob");
+const saidSo = require("./lib/saidSo");
 const cvGenerator = require("./lib/cvGenerator");
 const cvWriter = require("./lib/cvWriter");
 const careerRecord = require("./lib/careerRecord");
@@ -434,7 +435,7 @@ app.get("/api/state", (req, res) => {
   const e = currentEmail(req);
   res.json({
     signedIn: !!e, email: e || null, credits: e ? db.credits(e) : 0, free: FREE_MODE,
-    hasCv: !!st.cv, designId: st.designId || null, coverLetter: !!st.coverLetter,
+    hasCv: !!st.cv, checked: !!(st.cv && st.proofread), designId: st.designId || null, coverLetter: !!st.coverLetter,
     huntJobId: st.jobId || null // which "Your job hunt" card this CV belongs to, if any
   });
 });
@@ -540,7 +541,7 @@ function editCv(st, path, value, seed) {
   } else if (p[0] === "skillsMatch") {
     const i = +p[1]; if (!cv.skillsMatch[i]) return "We couldn't find that row.";
     if (p[2] === "plan") { if (value) cv.skillsMatch[i].plan = value; else delete cv.skillsMatch[i].plan; }
-    else if (value) cv.skillsMatch[i].proof = value; else cv.skillsMatch.splice(i, 1);
+    else if (value) { cv.skillsMatch[i].proof = value; cv.skillsMatch[i].mine = true; } else cv.skillsMatch.splice(i, 1);
   }
   else if (p[0] === "testimonials" || p[0] === "words" || p[0] === "moments" || p[0] === "values") {
     const list = cv[p[0]] || [], i = +p[1];
@@ -1091,12 +1092,16 @@ app.post("/api/proofread", (req, res) => {
     return res.json({ ok: true, cv: st.cv, changes: [], skipped: true, message: proofread.message([], true) });
   }
   const jobId = startJob(req, async () => {
+    // Nothing they never said, no family names, and the job they're in now.
+    const first = saidSo.tidy(st.cv, { answers: st.answers || [], cvText: `${st.cvText || ""}\n${st.library || ""}` });
+    if (st.cv.headlineSource === "cv" && st.record && st.cv.header) { const now = careerRecord.titleNow(st.record.roles, st.record.currentTitle); if (now && now !== st.cv.header.targetRole) { first.push({ path: "header.targetRole", before: st.cv.header.targetRole || "", after: now, why: "The job you're in now" }); st.cv.header.targetRole = now; } }
     // The Stand out designs need more than bullet points: a headline, a task, a
     // plain sentence. Written here, from the finished lines, while they wait for
     // the spelling check anyway (lib/story.js).
     const stale = !st.cv.story || st.storyFor !== (st.cvVersion || 0) || story.wins(st.cv, 8).filter((w) => !w.own).length < 3;
-    const [{ changes }, words] = await Promise.all([proofread.run(st.cv), stale ? story.write({ cv: st.cv, advertText: st.advertText }).catch(() => null) : null]);
+    const [{ changes: spelt }, words] = await Promise.all([proofread.run(st.cv), stale ? story.write({ cv: st.cv, advertText: st.advertText }).catch(() => null) : null]);
     if (words) { const ok = await story.check(words, st.sot || await sourceOfTruth.build({ cvText: st.cvText || "", answers: drafts.sourceAnswers(st.answers) })).catch(() => null); if (ok) { st.cv.story = ok; st.storyFor = st.cvVersion || 0; st.cvRev = (st.cvRev || 0) + 1; } }
+    const changes = [...first.filter((f) => !spelt.some((s) => s.path === f.path)), ...spelt];
     if (changes.length) st.cvRev = (st.cvRev || 0) + 1;
     st.proofread = { key: `${st.cvVersion || 0}.${st.cvRev || 0}`, changes };
     saveJobCard(req, st);

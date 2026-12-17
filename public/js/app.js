@@ -1291,7 +1291,7 @@ document.addEventListener("click", (e) => {
 
 (async function init() {
   const p = new URLSearchParams(location.search);
-  let jumpToDesign = false;
+  let jumpToDesign = false, unchecked = false;
   if (p.get("paid") === "1") {
     try {
       const cp = await api("/api/confirm-payment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cs: p.get("cs") }) });
@@ -1324,6 +1324,7 @@ document.addEventListener("click", (e) => {
     // step 1 with that advert rather than jumping back to the last CV.
     if (stt.hasCv && (!STATE.jobId || stt.huntJobId === STATE.jobId)) {
       STATE.hasCv = true; STATE.softDone = true;
+      unchecked = stt.checked === false;
       if (stt.designId && !STATE.designId) STATE.designId = stt.designId;
       // Rebuild step 3 from the server so the rewritten CV is viewable again
       // (the browser lost its in-memory copy on reload / sign-in).
@@ -1334,6 +1335,10 @@ document.addEventListener("click", (e) => {
 
   if (jumpToDesign) {
     try {
+      // Not been through "Choose a design" yet (they left while it was writing)?
+      // Then the spelling check and the words the designs are built from haven't
+      // happened, so they come back to step 3, not past it.
+      if (STATE.hasCv && unchecked) { showStep(3); throw 0; }
       await loadDesigns(); showStep(4);
       // Let a returning visitor know we kept their work (only on a plain reload,
       // not straight after paying).
