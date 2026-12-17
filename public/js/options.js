@@ -351,7 +351,6 @@
         ${r.howYouWorkBest ? `<h3>How you work best</h3>${r.howYouWorkBest.notes ? `<p>${esc(r.howYouWorkBest.notes)}</p>` : ""}${r.howYouWorkBest.helps.length ? `<ul>${r.howYouWorkBest.helps.map((h) => `<li>${esc(h.strength)}: ${esc(h.helps)}</li>`).join("")}</ul>` : ""}` : ""}</div>
       <h3>Your next step</h3><p>${esc(r.nextStep)}</p>
       ${r.aiNotice ? `<p class="yo-ai"><b>${esc(r.aiNotice)}</b></p>` : ""}
-      <p style="font-size:13px;color:#5B5F66">${esc(r.sources)}</p>
       <div class="yo-nav"><button class="yo-btn ghost" type="button" data-go="6">See my other options</button>
         <span><button class="yo-btn ghost" type="button" id="print">Print or save as PDF</button>
         ${off ? `<a class="yo-btn" href="https://the-common-people.com/guide-cv.html">Read the free CV guide</a>` : `<button class="yo-btn" type="button" id="build">Create a CV for this option</button>`}</span></div>
@@ -422,7 +421,7 @@
       A.pick = chosen[0] ? chosen[0].code : undefined;
       step = A.step || 1;
       const a = C.data.attribution || {};
-      $("#attr").textContent = [a.skillsEngland, a.onet].filter(Boolean).join(" ");
+      $("#attr").textContent = a.onet || ""; // Skills England's credit, with their logo, is on the page itself
       stepsBar(); render();
     } catch (e) { $("#app").innerHTML = `<p class="yo-msg">${esc(e.message)}</p>`; }
   })();

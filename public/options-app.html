@@ -195,7 +195,14 @@ html body.fx .yo-band p{margin:8px 0 0;font-size:16px;max-width:46em;color:#fff}
 .yo-gap b{display:block;margin-bottom:4px}
 .yo-gap ul{margin:4px 0 0 1.1em;padding:0;font-size:15px;line-height:1.5}
 .yo-ai{font-size:14.5px;border-left:4px solid #17191C;background:#FAFFD1;padding:12px 14px;border-radius:0 10px 10px 0;margin:14px 0}
-.yo-attr{font-size:12.5px;color:#5B5F66;margin-top:30px;line-height:1.5}
+.yo-attr{font-size:12.5px;color:#5B5F66;margin-top:14px;line-height:1.5}
+/* Skills England's terms: their logo and their own credit wording wherever their data is used. The logo is never recoloured, squashed or crowded. */
+.se-credit{display:flex;align-items:center;gap:28px;background:#fff;border:1px solid #D9D6CC;border-radius:14px;padding:22px 24px;margin-top:26px}
+.se-credit img{display:block;flex:none;width:174px;height:76px}
+.se-credit p{margin:0;font-size:14px;line-height:1.5;color:#3A3D42}.se-credit p+p{margin-top:6px}
+.se-credit a{color:#17191C;text-decoration:underline}
+@media (max-width:620px){.se-credit{flex-direction:column;align-items:flex-start;gap:18px}}
+@media print{.se-credit{break-inside:avoid}}
 .yo-main section{padding:0!important;background:transparent!important;border:0!important}
 .yo-main label,.yo-main label span,.yo-main legend{text-transform:none!important;font-family:'DM Sans',system-ui,sans-serif!important;letter-spacing:0!important}
 .yo-main .qt{font-weight:700!important;font-size:16px!important;color:#17191C!important;margin:0}
@@ -264,11 +271,16 @@ html body.fx .yo-main .yo-consent span{font-weight:400!important}
 <div class="yo-main">
   <ol class="yo-steps" id="steps" aria-label="Your steps"></ol>
   <div id="app" aria-live="polite"><p>Loading...</p></div>
+  <div class="se-credit">
+    <img src="/img/skills-england.png" width="174" height="76" alt="Skills England">
+    <div><p><strong>Where the job information comes from:</strong> Skills England's occupational maps.</p>
+    <p>© Skills England 2025. This information is licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0<span class="sr-only"> (opens in a new tab)</span></a>.</p></div>
+  </div>
   <p class="yo-attr" id="attr"></p>
 </div>
 </main>
 
-<script src="/js/options.js?v=20261127bto" defer></script>
+<script src="/js/options.js?v=20261217se" defer></script>
 <footer class="footer" style="padding:44px 0"><div class="wrap">
   <div class="footcols">
     <div><a class="cq-foot" href="/account/me.html" aria-label="Comquat"><img src="/img/comquat-logo-reversed.svg" alt="Comquat" width="150" height="34"></a>

@@ -145,3 +145,14 @@ test("private notes are only kept with explicit consent, and unticking deletes t
   const withdrawn = cleanPrivate({ ...yes, consent: { given: false } });
   assert.strictEqual(withdrawn.howIWorkBest, "");
 });
+
+test("Skills England's logo and their own credit wording are on both pages that use their data", () => {
+  const fs = require("fs"), path = require("path");
+  const pub = path.join(__dirname, "..", "public");
+  assert.ok(fs.statSync(path.join(pub, "img/skills-england.png")).size > 1000);
+  for (const f of ["options.html", "options-app.html"]) {
+    const h = fs.readFileSync(path.join(pub, f), "utf8");
+    assert.match(h, /<img src="\/img\/skills-england\.png"[^>]+alt="Skills England"/, f);
+    assert.match(h, /© Skills England 2025\. This information is licensed under the <a href="https:\/\/www\.nationalarchives\.gov\.uk\/doc\/open-government-licence\/version\/3\//, f);
+  }
+});
