@@ -35,7 +35,7 @@
     if (!inApp || d.querySelector(".cqa-tabs")) return;
     css(); d.body.classList.add("cq-standalone");
     var p = location.pathname, h = location.hash, tabs = [["home", "Home", "/jobseekers.html", /^\/jobseekers/.test(p)]];
-    if (findOn) tabs.push(["find", "Find a job", "/find-a-job.html", /^\/find-a-job/.test(p)]);
+    if (findOn) tabs.push(["find", "Job Finder", "/job-finder.html", /^\/job-finder/.test(p)]);
     tabs.push(["cv", "My CV", "/app.html", /^\/(app\.html|master|cv-builder)?/.test(p) && /^\/(app\.html|master\.html|cv-builder\.html|)$/.test(p)]);
     tabs.push(["hunt", "Job hunt", "/account/me.html#hunt-card", /^\/account\/me/.test(p) && /hunt/.test(h)]);
     tabs.push(["me", "Me", "/account/me.html", /^\/account/.test(p) && !/hunt/.test(h)]);
@@ -48,7 +48,7 @@
     if (inApp) {
       var was = null; try { was = sessionStorage.getItem("cq-find"); } catch (_) {}
       if (was !== null) bar(was === "1");
-      else fetch("/api/find-a-job", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) { try { sessionStorage.setItem("cq-find", j.on ? "1" : "0"); } catch (_) {} bar(!!j.on); }).catch(function () { bar(false); });
+      else fetch("/api/job-finder", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) { try { sessionStorage.setItem("cq-find", j.on ? "1" : "0"); } catch (_) {} bar(!!j.on); }).catch(function () { bar(false); });
       // An iPhone opens emailed links in Safari, not in here, so a link wouldn't sign them in.
       var link = d.getElementById("form-link"); if (isIos && link) { var m = d.createElement("p"); m.className = "small"; m.innerHTML = "<b>In the app on an iPhone, use your password.</b> The link in our email opens in Safari, so it won't sign you in here."; link.parentNode.insertBefore(m, link); }
     }

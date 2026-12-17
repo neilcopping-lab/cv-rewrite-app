@@ -7,9 +7,9 @@
   var day = function (v) { return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date(v)); };
   var find = false, main = function (text, href) { $("main-do").textContent = text; $("main-do").href = href; };
 
-  Promise.all([get("/api/account/me"), get("/api/find-a-job"), get("/api/state")]).then(function (a) {
+  Promise.all([get("/api/account/me"), get("/api/job-finder"), get("/api/state")]).then(function (a) {
     var me = a[0], f = a[1], st = a[2];
-    if (f && f.on) { find = true; $("do-find").hidden = false; main("Find a job", "/find-a-job.html"); }
+    if (f && f.on) { find = true; $("do-find").hidden = false; main("Job Finder", "/job-finder.html"); }
     if (me && me.signedIn) {
       $("me").textContent = "My account"; $("me").href = "/account/me.html"; $("do-master").hidden = false;
       var first = String(me.name || "").trim().split(/\s+/)[0], h = new Date().getHours();

@@ -1,5 +1,5 @@
 "use strict";
-// Find a job and the Job Seekers app (17 Dec 2026).
+// Job Finder and the Job Seekers app (17 Dec 2026).
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
 const J = require("../lib/findjobs");
 const root = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(root, f), "utf8");
@@ -14,9 +14,10 @@ test("only a first half of a postcode ever leaves, and three titles at most", ()
   assert.equal(q.town, "SG5"); assert.equal(q.titles.length, 3); assert.equal(q.miles, 10); assert.equal(q.salary, 25000);
   assert.throws(() => J.ask({ titles: "", town: "Hitchin" }), /job title/); assert.throws(() => J.ask({ titles: "Chef", town: "" }), /town/);
 });
-test("the percentage is our sum, never the AI's number", () => {
-  assert.equal(J.percent([{ status: "strong" }, { status: "strong" }, { status: "partial" }, { status: "gap" }]), 63);
-  assert.equal(J.percent([]), null);
+test("the closest jobs come first, and no score is ever shown", () => {
+  assert.equal(J.order([{ status: "strong" }, { status: "gap" }]), 50); assert.equal(J.order([]), null);
+  const out = J.show({ id: "1", title: "Chef", board: "reed", url: "https://x", order: 63, rows: [] }); assert.ok(!("order" in out) && !("percent" in out));
+  assert.doesNotMatch(read("public/js/job-finder.js") + read("public/job-finder.html"), /%<|percent|match<|best match/i);
   assert.deepEqual(J.tidyRows([{ need: "Cooking \u2014 daily", status: "strong", why: "ok", percent: 99 }, { need: "x", status: "brilliant" }, null]), [{ need: "Cooking, daily", status: "strong", why: "ok" }]);
 });
 test("boards are asked for jobs and told nothing about the person; the same job on two boards shows once", async () => {
@@ -44,6 +45,6 @@ test("the app: its own name, colour and icons, all there; nothing personal kept 
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(root, "public", i.src)), i.src);
   const files = read("public/sw.js").match(/FILES = (\[.*?\])/)[1]; assert.doesNotMatch(files, /api|account|app\.html|jobseekers\.html/);
   for (const f of JSON.parse(files)) assert.ok(fs.existsSync(path.join(root, "public", f)), f);
-  for (const f of ["public/app.html", "public/index.html", "accounts/public/me.html", "public/jobseekers.html", "public/find-a-job.html"]) { const h = read(f); assert.match(h, /manifest-jobseekers/); assert.match(h, /cq-app\.js/); assert.equal((h.match(/theme-color/g) || []).length, 1, f); }
+  for (const f of ["public/app.html", "public/index.html", "accounts/public/me.html", "public/jobseekers.html", "public/job-finder.html"]) { const h = read(f); assert.match(h, /manifest-jobseekers/); assert.match(h, /cq-app\.js/); assert.equal((h.match(/theme-color/g) || []).length, 1, f); }
   assert.doesNotMatch(read("public/example-live-cv.html"), /manifest-jobseekers/, "an employer opening a Live CV isn't asked to install it");
 });
