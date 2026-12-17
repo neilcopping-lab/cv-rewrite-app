@@ -10,7 +10,9 @@
   var evt = null;
   if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
 
-  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=1"; d.head.appendChild(l); }
+  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=2"; d.head.appendChild(l); }
+  // In the app the shared pages are pink, so it feels like one thing until you pick a tool.
+  if (inApp) { d.documentElement.classList.add("cq-inapp"); css(); }
   function each(sel, f) { Array.prototype.forEach.call(d.querySelectorAll(sel), f); }
   // The buttons only show when there's something they can do.
   function buttons() { var can = !inApp && (evt || isIos || isMacSafari); each("[data-install]", function (b) { b.hidden = !can; b.onclick = install; }); each("[data-install-box]", function (b) { b.hidden = !can; if (b.classList.contains("hidden") && can) b.classList.remove("hidden"); }); }
@@ -42,6 +44,7 @@
     var n = d.createElement("nav"); n.className = "cqa-tabs"; n.setAttribute("aria-label", "App");
     n.innerHTML = tabs.map(function (t) { return '<a href="' + t[2] + '"' + (t[3] ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' + I[t[0]] + '"/></svg>' + t[1] + "</a>"; }).join("");
     d.body.appendChild(n);
+    if (!bar.on) { bar.on = true; window.addEventListener("hashchange", function () { var o = d.querySelector(".cqa-tabs"); if (o) o.remove(); bar(findOn); }); }
   }
   function go() {
     buttons();
