@@ -76,3 +76,4 @@ test("the town is a town: not England, a county, a street or shouting", () => {
   assert.equal(t("Hemel Hempstead Road", "Hemel Hempstead", "ENGLAND", "HP2 7AA"), "Hemel Hempstead"); assert.equal(t("", "BARNET", "", "EN5 1AA"), "Barnet"); assert.equal(t("", "STOKE-ON-TRENT", "Staffordshire", ""), "Stoke-on-Trent");
   assert.equal(t("Watford", "Hertfordshire", "", "WD17 1AA"), "Watford"); assert.equal(t("", "", "ENGLAND", "SG12 0TJ"), "SG12"); assert.equal(t("", "Hertfordshire", "", ""), "Hertfordshire"); assert.equal(t("", "", "", ""), ""); assert.equal(t("", "St Albans", "", ""), "St Albans");
 });
+test("accents and pound signs in adverts come out right", () => { assert.equal(J.strip("Caf&eacute; &pound;12 &ndash; &Eacute;clairs &amp; tea"), "Café £12 - Éclairs & tea"); });
