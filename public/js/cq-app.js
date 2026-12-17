@@ -10,8 +10,7 @@
   var evt = null;
   if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
 
-  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=2"; d.head.appendChild(l); }
-  // In the app the shared pages are pink, so it feels like one thing until you pick a tool.
+  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=3"; d.head.appendChild(l); }
   if (inApp) { d.documentElement.classList.add("cq-inapp"); css(); }
   function each(sel, f) { Array.prototype.forEach.call(d.querySelectorAll(sel), f); }
   // The buttons only show when there's something they can do.
