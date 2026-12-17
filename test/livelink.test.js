@@ -74,3 +74,8 @@ test("every Stand out design shows the whole address, and the Live CV never link
   for (const t of STANDOUT_TEMPLATES) assert.ok(renderStandout(sanitizeForOutput(cv), t.id).includes("cv.example.com/live/abcdefghjkmn<"), t.id);
   assert.ok(!require("../lib/liveCv").renderLive(sanitizeForOutput(cv)).includes("abcdefghjkmn"));
 });
+
+test("a Live CV tells Cloudflare to leave the email address alone", () => {
+  const html = require("../lib/liveCv").renderLive(require("./fixtures/standout-sample.json"), { hosted: true });
+  assert.match(html, /<body[^>]*><!--email_off-->[\s\S]*priya\.marlow@example\.com[\s\S]*<!--\/email_off--><\/body>/);
+});
