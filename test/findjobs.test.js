@@ -66,3 +66,8 @@ test("real apprenticeships: version 2, every page, the right town and pay in wor
 test("the private link: the link itself isn't in the code, and a wrong one does nothing", () => {
   assert.equal(J.tryKey("x".repeat(24)), false); assert.equal(J.tryKey(undefined), false); assert.equal(J.tryKey(""), false);
 });
+test("a key pasted with other words, or split by a space, still works", async () => {
+  const was = global.fetch, k = "0123456789abcdef0123456789abcdef", sent = new Set();
+  global.fetch = async (u, o = {}) => { if (/apprenticeships/.test(u)) sent.add(o.headers["Ocp-Apim-Subscription-Key"]); return { ok: true, json: async () => (/postcodes/.test(u) ? { result: [{ latitude: 51.75, longitude: -0.33 }] } : { vacancies: [] }) }; };
+  try { let n = 0; for (const v of [` "${k}" `, `Primary key: ${k}\nSecondary key`, k.slice(0, 16) + " " + k.slice(16)]) { process.env.APPRENTICESHIPS_API_KEY = v; await J.gather(J.ask({ titles: "Chef", town: "St Albans", miles: [5, 10, 20][n++] })); } assert.deepEqual([...sent], [k]); } finally { global.fetch = was; }
+});
