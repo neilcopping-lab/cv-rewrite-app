@@ -31,7 +31,7 @@ const full = (code) => ({
 });
 global.fetch = async (url, o = {}) => {
   const u = String(url); asked.push(u);
-  if (u.includes("onetcenter")) return reply(404, "");
+  if (u.includes("onetcenter")) return world.onet ? new Response(onetZip(), { status: 200 }) : reply(404, "");
   if (world.down) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
   if ((o.headers || {})["X-API-KEY"] !== "good-key") return reply(403, "Unauthorized client.");
   if (world.busy > 0) { world.busy--; return reply(429, ""); }
@@ -43,6 +43,14 @@ global.fetch = async (url, o = {}) => {
   if (m) { if (world.stopAt === m[1]) return reply(404, {}); return reply(200, full(m[1])); }
   return reply(404, {});
 };
+function onetZip() {
+  const Zip = require("adm-zip"); const z = new Zip();
+  const add = (name, rows) => z.addFile("db_30_2_text/" + name, Buffer.from(rows.map((x) => x.join("\t")).join("\r\n")));
+  add("Occupation Data.txt", [["O*NET-SOC Code", "Title", "Description"], ["35-1011.00", "Chefs and Head Cooks", "x"]]);
+  add("Alternate Titles.txt", [["O*NET-SOC Code", "Alternate Title", "Short Title", "Source(s)"], ["35-1011.00", "Section Chef", "n/a", "08"]]);
+  add("Work Styles.txt", [["O*NET-SOC Code", "Element ID", "Element Name", "Scale ID", "Data Value"], ["35-1011.00", "1", "Attention to Detail", "WI", "3.00"]]);
+  return z.toBuffer();
+}
 test.after(() => { global.fetch = real; fs.rmSync(dir, { recursive: true, force: true }); });
 const quick = { log() {}, gap: 0, pause: 1 };
 const FILE = path.join(dir, "careers.json"), PART = path.join(dir, "careers.part.json");
@@ -77,7 +85,7 @@ test("the data is kept on the permanent disk, so a new version of the app finds 
   const c = fresh(); c.ensure(() => {});
   const s = c.status();
   assert.strictEqual(s.ready, true); assert.strictEqual(s.count, 2); assert.strictEqual(s.filled.duties, 2);
-  assert.strictEqual(asked.length, 0);
+  assert.ok(!asked.some((u) => u.includes("skillsengland")));
 });
 
 test("being asked to slow down is waited out", async () => {
@@ -115,4 +123,27 @@ test("matching titles against O*NET's full list is quick and lets the site breat
   const t0 = Date.now(); await c.linkOnet(occ, onet); clearInterval(tick);
   console.log(`linked in ${Date.now() - t0}ms, longest pause ${worst}ms`);
   assert.ok(worst < 1500, "longest pause " + worst);
+});
+
+test("everything the live app needs is on the live list, not the testing-only list", () => {
+  const p = require("../package.json");
+  for (const name of Object.keys(p.devDependencies || {})) assert.ok(!p.dependencies[name], name + " is on both lists, so the live app wouldn't get it");
+  assert.ok(p.dependencies["adm-zip"]);
+});
+
+test("if only O*NET is missing, only O*NET is asked for, and it joins up", async () => {
+  fs.rmSync(FILE, { force: true }); world = {};
+  await fresh().build(quick);
+  assert.ok(!/node_modules|\/app|Require/.test(JSON.stringify(fresh().status())), "nothing about the inside of the app on show");
+  asked.length = 0; world = { onet: true };
+  const c = fresh(); await c.ensure(() => {});
+  assert.deepStrictEqual(asked.filter((u) => !u.includes("onetcenter")), []);
+  const s = c.status(); assert.strictEqual(s.filled.onet, 2);
+  assert.strictEqual(fresh().load().occupations[0].onet.styles["Attention to Detail"], 1);
+});
+
+test("the same job listed twice is shown once, the approved one", () => {
+  const job = (code, status, n) => ({ code, title: "Test  Chef", level: 3, status, skills: Array(n).fill("x"), duties: [], knowledge: [], jobTitles: [] });
+  const list = fresh().oneOfEach([job("OCC1", "In development", 9), job("OCC2", "Approved for delivery", 2), { ...job("OCC3", "", 1), level: 4 }]);
+  assert.deepStrictEqual(list.map((o) => o.code), ["OCC2", "OCC3"]);
 });
