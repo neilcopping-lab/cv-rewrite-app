@@ -102,11 +102,22 @@ function startProgress(hostId, estimate, messages) {
   };
 }
 
-async function api(url, opts) {
-  const r = await fetch(url, opts);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ("Request failed: " + r.status));
-  return j;
+// Every time we publish an update the server is away for up to a minute, and
+// Cloudflare answers for it with a 502 page. Nobody should see that (it caught
+// Neil out on 17 Dec 2026), so wait for it to come back and ask again. Our own
+// errors come back as JSON, so those still show straight away.
+const AWAY = [502, 503, 521, 522, 523];
+async function api(url, opts, _waits) {
+  const waits = _waits || [2000, 4000, 6000, 8000, 10000, 15000, 15000, 15000, 15000, 15000];
+  for (let i = 0; ; i++) {
+    const r = await fetch(url, opts);
+    const j = await r.json().catch(() => null);
+    if (r.ok) return j || {};
+    if (j && j.error) throw new Error(j.error);
+    if (!AWAY.includes(r.status)) throw new Error("Something went wrong at our end (" + r.status + "). What you've written is still on this page, so please try again.");
+    if (i >= waits.length) throw new Error("Our server is taking a while to come back. What you've written is still on this page. Give it a minute, then press the button again.");
+    await new Promise((z) => setTimeout(z, waits[i]));
+  }
 }
 // Start a long job on the server and poll until it's finished. This is what
 // keeps long CV writes from timing out: each request here is tiny and quick.
