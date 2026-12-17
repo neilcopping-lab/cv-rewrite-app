@@ -1392,7 +1392,7 @@ app.get("/job-finder/check/:key", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!findjobs.tryKey(req.params.key)) return res.status(404).json({ error: "Not found" });
   if (!findRoom("check")) return res.status(429).json({ error: "Too many checks this hour." });
-  try { const { jobs, quiet } = await findjobs.gather(findjobs.ask({ titles: req.query.titles, town: req.query.town, miles: req.query.miles, apprenticeships: true })); res.json({ boards: findjobs.boards().map((b) => b.name), quiet, total: jobs.length, jobs: jobs.slice(0, 12).map(findjobs.show) }); }
+  try { const { jobs, quiet } = await findjobs.gather(findjobs.ask({ titles: req.query.titles, town: req.query.town, miles: req.query.miles, apprenticeships: true })); res.json({ boards: findjobs.boards().map((b) => b.name), quiet, total: jobs.length, jobs: jobs.slice(0, 12).map(findjobs.show), ...(quiet.length ? { why: await findjobs.why() } : {}) }); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 const findNeed = (req, res, next) => {
