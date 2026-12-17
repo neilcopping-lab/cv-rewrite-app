@@ -69,3 +69,9 @@ test("what they call themselves counts, an advert pasted into the CV doesn't, an
   assert.ok(by("Hospitality manager")); assert.ok(!r.some((o) => /something new/.test(o.levelNote) && /Hosp/.test(o.title)), "ten years in hotels isn't something new");
   const S = "Sales, marketing and procurement"; assert.equal(field.areaOf({ title: "Assistant buyer and assistant merchandiser", route: S }), "Buying"); assert.equal(field.areaOf({ title: "Advanced butcher", route: S }), "Food trades"); assert.equal(field.areaOf({ title: "Marketing manager", route: S }), S);
 });
+test("the opening of a CV says what someone is, but not what they'd like to be", () => {
+  const tail = "\nShop Assistant, Example Shoes\n2015 - 2020\n• Sold shoes\nOffice Junior, Example Ltd\n2012 - 2015\n• Filing";
+  const c = (top) => field.closeness(JOBS, "Sam Example\n" + top + tail).rows[JOBS.findIndex((o) => o.code === "B1")].titles;
+  assert.deepEqual(c("A lively and focused recruitment consultant. I know my market."), ["recruitment consultant"]);
+  assert.deepEqual(c("Looking for a role as a recruitment consultant."), []);
+});
