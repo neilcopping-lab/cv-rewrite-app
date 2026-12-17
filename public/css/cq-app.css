@@ -1,0 +1,8 @@
+/* Only when it's opened from the icon: the bar along the bottom, like any app. */
+body.cq-standalone{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
+body.cq-standalone .cp-strip{display:none!important}
+.cqa-tabs{position:fixed;left:0;right:0;bottom:0;z-index:9990;display:flex;justify-content:center;background:#fff;border-top:2px solid #F3C6D7;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.cqa-tabs a{flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;border-radius:14px;font:700 13.5px/1.2 "DM Sans",system-ui,sans-serif;color:#6B4A58;text-decoration:none}
+.cqa-tabs svg{width:25px;height:25px}.cqa-tabs a[aria-current]{color:#2A0A18;background:#FFC3D7}.cqa-tabs a:focus-visible{outline:3px solid #2A0A18}
+.cqa-back{position:fixed;inset:0;z-index:9995;background:rgba(42,10,24,.6);display:flex;align-items:center;justify-content:center;padding:16px}.cqa-box{background:#fff;color:#2A0A18;border-radius:22px;padding:24px 22px;max-width:440px;width:100%;font:17px/1.5 "DM Sans",system-ui,sans-serif}.cqa-box h2{font:800 27px/1.1 "Bricolage Grotesque","DM Sans",sans-serif;letter-spacing:-.02em;margin:0 0 12px;color:#2A0A18}.cqa-box ol{margin:0 0 18px;padding-left:22px}.cqa-box li{margin-bottom:8px}.cqa-box button{background:#2A0A18;color:#fff;border:0;border-radius:999px;padding:13px 26px;font:700 17px/1 "DM Sans",system-ui,sans-serif;cursor:pointer}
+body.cq-standalone .cq-er{bottom:calc(84px + env(safe-area-inset-bottom))!important}

@@ -1,0 +1,49 @@
+"use strict";
+// Find a job and the Job Seekers app (17 Dec 2026).
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
+const J = require("../lib/findjobs");
+const root = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+const KEYS = ["REED_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "APPRENTICESHIPS_API_KEY", "FIND_JOBS", "FIND_JOBS_DEMO"];
+test.beforeEach(() => KEYS.forEach((k) => delete process.env[k]));
+
+test("it's off until it's switched on AND there's a board to search", () => {
+  assert.equal(J.on(), false); process.env.FIND_JOBS = "on"; assert.equal(J.on(), false); process.env.REED_API_KEY = "x"; assert.equal(J.on(), true); process.env.FIND_JOBS = "off"; assert.equal(J.on(), false);
+});
+test("only a first half of a postcode ever leaves, and three titles at most", () => {
+  const q = J.ask({ titles: "Chef, chef, Cook, Baker, Waiter", town: "SG5 1AB", miles: 7, salary: "25000" });
+  assert.equal(q.town, "SG5"); assert.equal(q.titles.length, 3); assert.equal(q.miles, 10); assert.equal(q.salary, 25000);
+  assert.throws(() => J.ask({ titles: "", town: "Hitchin" }), /job title/); assert.throws(() => J.ask({ titles: "Chef", town: "" }), /town/);
+});
+test("the percentage is our sum, never the AI's number", () => {
+  assert.equal(J.percent([{ status: "strong" }, { status: "strong" }, { status: "partial" }, { status: "gap" }]), 63);
+  assert.equal(J.percent([]), null);
+  assert.deepEqual(J.tidyRows([{ need: "Cooking \u2014 daily", status: "strong", why: "ok", percent: 99 }, { need: "x", status: "brilliant" }, null]), [{ need: "Cooking, daily", status: "strong", why: "ok" }]);
+});
+test("boards are asked for jobs and told nothing about the person; the same job on two boards shows once", async () => {
+  process.env.REED_API_KEY = "rk"; process.env.ADZUNA_APP_ID = "a"; process.env.ADZUNA_APP_KEY = "b";
+  const seen = [], was = global.fetch;
+  global.fetch = async (u) => { seen.push(String(u)); const reed = /reed/.test(u); return { ok: true, json: async () => ({ results: reed ? [{ jobId: 1, jobTitle: "Head Chef", employerName: "The Plough Ltd", locationName: "Hitchin", jobDescription: "<p>Run it &amp; love it</p>", jobUrl: "https://www.reed.co.uk/jobs/1", date: "16/12/2026" }] : [{ id: 9, title: "Head <strong>Chef</strong>", company: { display_name: "The Plough Ltd" }, location: { display_name: "Hitchin" }, description: "Run", redirect_url: "https://www.adzuna.co.uk/9", created: "2026-12-16T09:00:00Z" }, { id: 10, title: "Bad", redirect_url: "javascript:alert(1)" }] }) }; };
+  try {
+    const { jobs, quiet } = await J.gather(J.ask({ titles: "Head chef", town: "Hitchin" }));
+    assert.equal(jobs.length, 1); assert.deepEqual(quiet, []); assert.equal(jobs[0].title, "Head Chef"); assert.equal(jobs[0].about, "Run it & love it"); assert.deepEqual(J.show(jobs[0]).also, ["Adzuna"]);
+    assert.equal(seen.length, 2); for (const u of seen) assert.doesNotMatch(u, /@|[?&]name=|cv=/i);
+    global.fetch = async (u) => { if (/reed/.test(u)) throw new Error("down"); return { ok: true, json: async () => ({ results: [] }) }; };
+    assert.deepEqual((await J.gather(J.ask({ titles: "Chef", town: "Luton" }))).quiet, ["Reed"]);
+  } finally { global.fetch = was; }
+});
+test("one person can't open another person's search", () => {
+  const id = J.keep("u1", { jobs: [], quiet: [] }); assert.ok(J.kepts("u1", id)); assert.equal(J.kepts("u2", id), null); assert.equal(J.kepts("u1", "nope"), null);
+});
+test("the AI is told a gap on the CV isn't a gap in the person, and to ignore who they are", () => {
+  const p = J.prompt([{ title: "Chef", town: "Luton", about: "Cook" }], "CV");
+  assert.match(p.system, /Never write that they haven't done something/); assert.match(p.system, /age, sex, race, religion, disability/); assert.match(p.system, /ignore them/);
+});
+test("the app: its own name, colour and icons, all there; nothing personal kept on the phone", () => {
+  const m = JSON.parse(read("public/manifest-jobseekers.webmanifest"));
+  assert.equal(m.theme_color, "#FF5C93"); assert.equal(m.name, "Comquat for Job Seekers");
+  for (const i of m.icons) assert.ok(fs.existsSync(path.join(root, "public", i.src)), i.src);
+  const files = read("public/sw.js").match(/FILES = (\[.*?\])/)[1]; assert.doesNotMatch(files, /api|account|app\.html|jobseekers\.html/);
+  for (const f of JSON.parse(files)) assert.ok(fs.existsSync(path.join(root, "public", f)), f);
+  for (const f of ["public/app.html", "public/index.html", "accounts/public/me.html", "public/jobseekers.html", "public/find-a-job.html"]) { const h = read(f); assert.match(h, /manifest-jobseekers/); assert.match(h, /cq-app\.js/); assert.equal((h.match(/theme-color/g) || []).length, 1, f); }
+  assert.doesNotMatch(read("public/example-live-cv.html"), /manifest-jobseekers/, "an employer opening a Live CV isn't asked to install it");
+});

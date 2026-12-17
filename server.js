@@ -1377,6 +1377,68 @@ async function loadMaster(req) {
 }
 // "Apply with my Comquat CV" for jobs on agencies' Comquat job pages (lib/applyLink.js).
 require("./lib/applyLink").mount(app, { accountsOn, loadMaster, masterCv, sanitizeForOutput, buildDocx, byId, recordConfirmation });
+
+// ─── Find a job (lib/findjobs.js) ───────────────────────────────────────────
+// Signed-in people only, because the match is against the CV in their account.
+const findjobs = require("./lib/findjobs");
+const findNeed = (req, res, next) => {
+  if (!findjobs.on()) return res.status(404).json({ error: "Find a job isn't open yet." });
+  if (!accountsOn() || !req.user || !req.sb) return res.status(401).json({ error: "Sign in to your free Comquat account, so we can match jobs to your CV.", signIn: "/account/?next=" + encodeURIComponent("/find-a-job.html") });
+  next();
+};
+// The CV we match against: their master CV, or else the last one they made for a job.
+async function cvToMatch(req) {
+  const m = await loadMaster(req).catch(() => null);
+  if (m && (m.cv.experience || []).length) return { text: masterCv.toText(m.cv), from: "your master CV", at: m.updatedAt, town: ((m.cv.header || {}).contacts || {}).location || "" };
+  const { data } = await req.sb.from("job_hunt").select("title,cv_text,updated_at").eq("user_id", req.user.id).order("updated_at", { ascending: false }).limit(20);
+  const j = (data || []).find((x) => String(x.cv_text || "").length > 200);
+  if (j) return { text: j.cv_text, from: `the CV you wrote${j.title ? ` for ${j.title}` : ""}`, at: j.updated_at, town: "" };
+  return null;
+}
+const findRuns = new Map(); // how many searches each person has run this hour
+const findRoom = (id) => { const t = Date.now(), list = (findRuns.get(id) || []).filter((x) => t - x < 3600e3); if (findRuns.size > 5000) findRuns.clear(); findRuns.set(id, [...list, t]); return list.length < 15; };
+app.get("/api/find-a-job", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!findjobs.on()) return res.json({ on: false });
+  const signedIn = !!(accountsOn() && req.user && req.sb);
+  const cv = signedIn ? await cvToMatch(req).catch(() => null) : null;
+  const boards = findjobs.demo() ? ["Reed", "Adzuna", "Find an apprenticeship"] : findjobs.boards().map((b) => b.name);
+  res.json({ on: true, demo: findjobs.demo(), signedIn, boards, aiOff: aiLevel.levelOf(req) === "off", cv: cv ? { from: cv.from, at: cv.at, town: String(cv.town).split(",")[0].replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i, "").trim().slice(0, 60) } : null });
+});
+const findMatch = (req, s, cv) => new Promise((ok, no) => { const next = s.jobs.filter((j) => j.percent == null && !j.tried).slice(0, findjobs.BATCH); next.forEach((j) => (j.tried = true)); masterShield(req, [cv.text], () => findjobs.match(next, cv.text).then(ok, no)); });
+const findOut = (s, id) => ({ ok: true, id, total: s.jobs.length, left: s.jobs.filter((j) => !j.tried).length, quiet: s.quiet, from: s.from, jobs: s.jobs.map(findjobs.show).sort((a, b) => (b.percent == null ? -1 : b.percent) - (a.percent == null ? -1 : a.percent)) });
+app.post("/api/find-a-job/search", findNeed, async (req, res) => {
+  let q; try { q = findjobs.ask(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
+  if (!findRoom(req.user.id)) return res.status(429).json({ error: "That's a lot of searching for one hour. Have a break, then come back to it." });
+  const jobId = startJob(req, async () => {
+    const [{ jobs, quiet }, cv] = await Promise.all([findjobs.gather(q), cvToMatch(req)]);
+    const s = { jobs: findjobs.firstLook(jobs, cv ? cv.text : "", q.titles).slice(0, 80), quiet, from: cv ? cv.from : "" };
+    if (cv && s.jobs.length && aiLevel.levelOf(req) !== "off") await findMatch(req, s, cv);
+    return findOut(s, findjobs.keep(req.user.id, s));
+  }, { keep: false });
+  res.status(202).json({ jobId });
+});
+app.post("/api/find-a-job/more", findNeed, (req, res) => {
+  const s = findjobs.kepts(req.user.id, (req.body || {}).id);
+  if (!s) return res.status(410).json({ error: "That search has timed out. Run it again and it'll be fresh." });
+  if (!aiLevel.gate(req, res, "core", "", GUIDE_CV)) return;
+  const jobId = startJob(req, async () => { const cv = await cvToMatch(req); if (cv) await findMatch(req, s, cv); return findOut(s, req.body.id); }, { keep: false });
+  res.status(202).json({ jobId });
+});
+// Keep one: it goes in Your job hunt, with the whole advert, ready for CV Rewrite.
+app.post("/api/find-a-job/save", findNeed, async (req, res) => {
+  const s = findjobs.kepts(req.user.id, (req.body || {}).id), j = s && s.jobs.find((x) => x.id === req.body.job);
+  if (!j) return res.status(410).json({ error: "That search has timed out. Run it again and it'll be fresh." });
+  if (j.saved) return res.json({ ok: true, id: j.saved, full: !j.short || !!j.whole });
+  const row = { user_id: req.user.id, title: j.title.slice(0, 200), company: (j.company || "").slice(0, 200), advert: `${j.title}\n${j.company || ""}\n${j.town || ""}\n\n${j.about || ""}\n\nAdvert: ${j.url}`.slice(0, 30000) };
+  const { data, error } = await req.sb.from("job_hunt").insert(row).select("id").single();
+  if (error || !data) { console.error("[findjobs] save:", error && error.message); return res.status(500).json({ error: "We couldn't save that one. Please try again." }); }
+  j.saved = data.id;
+  res.json({ ok: true, id: data.id, full: !j.short || !!j.whole });
+});
+app.get(["/find-a-job", "/findajob"], (req, res) => res.redirect(302, "/find-a-job.html"));
+app.get(["/jobseekers", "/job-seekers"], (req, res) => res.redirect(302, "/jobseekers.html"));
+
 const masterFail = (res, e, what) => {
   console.error(`[master] ${what}:`, e.message);
   res.status(500).json({ error: "Something went wrong there. Your work is still on this page, so please try again in a moment." });
