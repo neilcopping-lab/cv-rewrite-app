@@ -41,7 +41,7 @@
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();
     var q = { titles: $("titles").value, town: $("town").value, miles: $("miles").value, hours: $("hours").value, salary: $("salary").value, apprenticeships: $("appr").checked };
-    try { localStorage.setItem(KEY, JSON.stringify(q)); } catch (_) {}
+    try { sessionStorage.setItem(KEY, JSON.stringify(q)); } catch (_) {}
     var b = $("go"); b.disabled = true; $("list").innerHTML = ""; $("after").innerHTML = "";
     $("say").innerHTML = '<h2 class="js-h">Having a look round</h2><div class="fj-bar"><i></i></div><p class="fj-say">We\'re searching ' + esc(SET.boards.join(", ").replace(/, ([^,]*)$/, " and $1")) + (SET.cv && !SET.aiOff ? ", then reading the adverts against your CV. It takes about a minute." : ".") + "</p>";
     call("/api/job-finder/search", q).then(function (r) { return job(r.jobId); }).then(function (r) { draw(r); $("say").scrollIntoView({ block: "start" }); }).catch(bad).then(function () { b.disabled = false; });
@@ -52,7 +52,7 @@
     SET = r;
     if (!r.on) return gate("This one's nearly ready", "We're setting up the job boards. In the meantime, paste any advert you've found and we'll write your CV for it.", "/app.html", "Write a CV for a job");
     if (!r.signedIn) return gate("Sign in first", "It's free. We compare jobs with the CV in your account, so we need to know which one's yours.", "/account/?next=" + encodeURIComponent("/job-finder.html"), "Sign in or join");
-    var last = null; try { last = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (_) {}
+    var last = null; try { localStorage.removeItem(KEY); last = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (_) {} // gone when they close the tab
     if (last) { ["titles", "town", "miles", "hours", "salary"].forEach(function (k) { if (last[k]) $(k).value = last[k]; }); $("appr").checked = last.apprenticeships !== false; if (last.hours || last.salary) document.querySelector(".fj-more").open = true; }
     if (!$("town").value && r.cv && r.cv.town) $("town").value = r.cv.town;
     $("uses").textContent = r.cv ? "We'll use " + r.cv.from + ". The job boards only get the job title, the place and your filters. Nothing about you." : "You haven't got a CV saved yet, so we can show you jobs but not compare them.";
