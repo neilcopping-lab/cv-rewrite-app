@@ -1453,7 +1453,9 @@ app.post("/api/job-finder/save", findNeed, async (req, res) => {
   j.saved = data.id;
   res.json({ ok: true, id: data.id, full: !j.short || !!j.whole });
 });
-app.get(["/job-finder", "/jobfinder", "/find-a-job.html"], (req, res) => res.redirect(302, "/job-finder.html"));
+app.get(["/job-finder", "/jobfinder"], (req, res) => res.redirect(302, "/job-finder.html"));
+app.get("/find-a-job", (req, res) => res.redirect(302, "/find-a-job.html"));
+app.get("/pitch-video", (req, res) => res.redirect(302, "/pitch-video.html"));
 app.get(["/jobseekers", "/job-seekers"], (req, res) => res.redirect(302, "/jobseekers.html"));
 
 const masterFail = (res, e, what) => {
