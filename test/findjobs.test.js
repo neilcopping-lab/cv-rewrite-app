@@ -71,3 +71,8 @@ test("a key pasted with other words, or split by a space, still works", async ()
   global.fetch = async (u, o = {}) => { if (/apprenticeships/.test(u)) sent.add(o.headers["Ocp-Apim-Subscription-Key"]); return { ok: true, json: async () => (/postcodes/.test(u) ? { result: [{ latitude: 51.75, longitude: -0.33 }] } : { vacancies: [] }) }; };
   try { let n = 0; for (const v of [` "${k}" `, `Primary key: ${k}\nSecondary key`, k.slice(0, 16) + " " + k.slice(16)]) { process.env.APPRENTICESHIPS_API_KEY = v; await J.gather(J.ask({ titles: "Chef", town: "St Albans", miles: [5, 10, 20][n++] })); } assert.deepEqual([...sent], [k]); } finally { global.fetch = was; }
 });
+test("the town is a town: not England, a county, a street or shouting", () => {
+  const t = (l2, l3, l4, postcode) => J.townOf({ addressLine1: "1 High Street", addressLine2: l2, addressLine3: l3, addressLine4: l4, postcode });
+  assert.equal(t("Hemel Hempstead Road", "Hemel Hempstead", "ENGLAND", "HP2 7AA"), "Hemel Hempstead"); assert.equal(t("", "BARNET", "", "EN5 1AA"), "Barnet"); assert.equal(t("", "STOKE-ON-TRENT", "Staffordshire", ""), "Stoke-on-Trent");
+  assert.equal(t("Watford", "Hertfordshire", "", "WD17 1AA"), "Watford"); assert.equal(t("", "", "ENGLAND", "SG12 0TJ"), "SG12"); assert.equal(t("", "Hertfordshire", "", ""), "Hertfordshire"); assert.equal(t("", "", "", ""), ""); assert.equal(t("", "St Albans", "", ""), "St Albans");
+});
