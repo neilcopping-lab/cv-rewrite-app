@@ -3,11 +3,11 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
 const J = require("../lib/findjobs");
 const root = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(root, f), "utf8");
-const KEYS = ["REED_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "APPRENTICESHIPS_API_KEY", "FIND_JOBS", "FIND_JOBS_DEMO"];
+const KEYS = ["REED_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "APPRENTICESHIPS_API_KEY", "FIND_JOBS", "FIND_JOBS_DEMO", "REED_SAID_YES"];
 test.beforeEach(() => KEYS.forEach((k) => delete process.env[k]));
 
-test("it's off until it's switched on AND there's a board to search", () => {
-  assert.equal(J.on(), false); process.env.FIND_JOBS = "on"; assert.equal(J.on(), false); process.env.REED_API_KEY = "x"; assert.equal(J.on(), true); process.env.FIND_JOBS = "off"; assert.equal(J.on(), false);
+test("it's on when there's a board to search, unless it's switched off; Reed only counts once they've said yes", () => {
+  assert.equal(J.on(), false); process.env.REED_API_KEY = "x"; assert.equal(J.on(), false); process.env.REED_SAID_YES = "yes"; assert.equal(J.on(), true); process.env.FIND_JOBS = "off"; assert.equal(J.on(), false);
 });
 test("only a first half of a postcode ever leaves, and three titles at most", () => {
   const q = J.ask({ titles: "Chef, chef, Cook, Baker, Waiter", town: "SG5 1AB", miles: 7, salary: "25000" });
@@ -21,7 +21,7 @@ test("the closest jobs come first, and no score is ever shown", () => {
   assert.deepEqual(J.tidyRows([{ need: "Cooking \u2014 daily", status: "strong", why: "ok", percent: 99 }, { need: "x", status: "brilliant" }, null]), [{ need: "Cooking, daily", status: "strong", why: "ok" }]);
 });
 test("boards are asked for jobs and told nothing about the person; the same job on two boards shows once", async () => {
-  process.env.REED_API_KEY = "rk"; process.env.ADZUNA_APP_ID = "a"; process.env.ADZUNA_APP_KEY = "b";
+  process.env.REED_API_KEY = "rk"; process.env.REED_SAID_YES = "yes"; process.env.ADZUNA_APP_ID = "a"; process.env.ADZUNA_APP_KEY = "b";
   const seen = [], was = global.fetch;
   global.fetch = async (u) => { seen.push(String(u)); const reed = /reed/.test(u); return { ok: true, json: async () => ({ results: reed ? [{ jobId: 1, jobTitle: "Head Chef", employerName: "The Plough Ltd", locationName: "Hitchin", jobDescription: "<p>Run it &amp; love it</p>", jobUrl: "https://www.reed.co.uk/jobs/1", date: "16/12/2026" }] : [{ id: 9, title: "Head <strong>Chef</strong>", company: { display_name: "The Plough Ltd" }, location: { display_name: "Hitchin" }, description: "Run", redirect_url: "https://www.adzuna.co.uk/9", created: "2026-12-16T09:00:00Z" }, { id: 10, title: "Bad", redirect_url: "javascript:alert(1)" }] }) }; };
   try {
@@ -77,3 +77,6 @@ test("the town is a town: not England, a county, a street or shouting", () => {
   assert.equal(t("Watford", "Hertfordshire", "", "WD17 1AA"), "Watford"); assert.equal(t("", "", "ENGLAND", "SG12 0TJ"), "SG12"); assert.equal(t("", "Hertfordshire", "", ""), "Hertfordshire"); assert.equal(t("", "", "", ""), ""); assert.equal(t("", "St Albans", "", ""), "St Albans");
 });
 test("accents and pound signs in adverts come out right", () => { assert.equal(J.strip("Caf&eacute; &pound;12 &ndash; &Eacute;clairs &amp; tea"), "Café £12 - Éclairs & tea"); });
+test("the privacy notice covers Job Finder, and the search isn't left on their device", () => {
+  const p = read("public/privacy.html"); assert.match(p, /<h2 id="job-finder">Job Finder<\/h2>/); assert.match(p, /postcodes\.io/); assert.doesNotMatch(read("public/js/job-finder.js"), /localStorage\.setItem/);
+});
