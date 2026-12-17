@@ -82,6 +82,7 @@ test("care worker apprenticeships means care work, not every advert with the wor
   assert.equal(is("Level 2 Care Worker", "Adult care worker (level 2)"), 2); assert.ok(is("Care Assistant Apprentice", "Adult care worker (level 2)")); assert.ok(is("Support Worker", "Lead practitioner in adult care (level 4)"));
   for (const [t, c] of [["Chef Apprenticeship", "Production chef (level 2)"], ["Business Admin Apprentice", "Business administrator (level 3)"], ["Warehouse Worker", "Supply chain warehouse operative (level 2)"], ["Customer Service Assistant", "Retailer (level 2)"], ["Nursery Apprentice", "Early years practitioner (level 2)"]]) assert.equal(is(t, c), 0, t);
   assert.equal(J.isIt(J.asksFor("apprenticeships"), "Anything", ""), 1);
+});
 test("the privacy notice covers Job Finder, and the search isn't left on their device", () => {
   const p = read("public/privacy.html"); assert.match(p, /<h2 id="job-finder">Job Finder<\/h2>/); assert.match(p, /postcodes\.io/); assert.doesNotMatch(read("public/js/job-finder.js"), /localStorage\.setItem/);
 });
