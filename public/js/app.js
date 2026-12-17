@@ -1013,6 +1013,7 @@ function renderStep4Payment() {
   if (a.free) {
     dl && dl.classList.remove("hidden");
     const b = $("#dlBalance"); if (b) b.textContent = "Free, always.";
+    if (window.cqLiveLink) window.cqLiveLink();
   } else if ((a.credits || 0) > 0) {
     dl && dl.classList.remove("hidden");
     const b = $("#dlBalance"); if (b) b.textContent = `You have ${a.credits} CV${a.credits > 1 ? "s" : ""} left.`;
@@ -1828,3 +1829,7 @@ async function writeSizeNote(id) {
     } catch (_) {}
   });
 })();
+
+// The private link (js/live-link.js) goes on the CV as a contact detail, so the
+// preview is drawn again when it changes; and it's looked up again for each new CV.
+document.addEventListener("cq-link", () => { STATE.previewV = (STATE.previewV || 0) + 1; try { livePreview(); } catch (_) {} });

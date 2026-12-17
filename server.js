@@ -133,6 +133,10 @@ app.use(express.urlencoded({ extended: true }));
 // Each session file is deleted when the three hours are up. SESSION_STORE=memory
 // switches back to the old in-memory store (lost on every restart).
 const { FileSessionStore } = require("./lib/fileSessionStore");
+// A private Live CV link, as an employer opens it. Before the sessions, so
+// opening one never sets a cookie (accounts/livelink.js).
+const livelink = require("./accounts/livelink");
+livelink.mountPublic(app, { adminClient: () => accountsAdmin() });
 const SESSION_DIR = process.env.SESSION_DIR || path.join(path.dirname(db.DB_PATH), "sessions");
 let sessionStore;
 if (process.env.SESSION_STORE !== "memory") {
@@ -459,11 +463,15 @@ const drawPdf = async (st, cv, id) => {
   const clean = sanitizeForOutput(cv);
   return isDesigner(id) ? renderHtmlPdf(renderDesignerHtml(clean, id)) : docxToPdf(await buildDocx(clean, byId(id), { ats: false, photo: st.photo }));
 };
-const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}:${id}`;
+const sizeKey = (st, id) => `${st.cvVersion || 0}.${st.cvRev || 0}:${st.pages || 0}:${st.includeMatch === false ? 0 : 1}:${st.photo ? 1 : 0}${st.live && st.live.onCv ? `:${st.live.id}` : ""}:${id}`;
 // Only the Stand out designs use the photo and the person's own running order.
 // How a design was made to fit: closer spacing, or a section brought back.
 const lookOf = (x) => ({ ...(x && x.snug ? { snug: x.snug } : {}), ...(x && x.extra ? { extra: x.extra } : {}) });
-const baseCv = (st, id) => ({ ...st.cv, palette: st.palette || null, ...(!id || isStandout(id) ? { layout: (st.layouts || {})[id || st.designId] || undefined, photo: st.photo && String(st.photo.data || "").length < 6e6 ? st.photo : undefined } : {}), ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
+// Their private Live CV link goes on as a contact detail, if they want it there.
+// It's added here, on the way out, so it's never part of the CV the AI sees.
+const linked = (cv, url) => (url ? { ...cv, header: { ...(cv.header || {}), liveCv: url } } : cv);
+const stLink = (st) => (st.live && st.live.onCv ? livelink.urlOf(BASE, st.live.id) : "");
+const baseCv = (st, id) => ({ ...linked(st.cv, stLink(st)), palette: st.palette || null, ...(!id || isStandout(id) ? { layout: (st.layouts || {})[id || st.designId] || undefined, photo: st.photo && String(st.photo.data || "").length < 6e6 ? st.photo : undefined } : {}), ...(st.includeMatch === false ? { skillsMatch: [] } : {}) });
 async function sized(st, id, { draw = false } = {}) {
   const key = sizeKey(st, id), can = isDesigner(id) ? weasyAvailable() : libreAvailable();
   const known = st.sizes && st.sizes[key];
@@ -1374,6 +1382,61 @@ function masterStandards(cv) {
   const r = standards.check(sanitizeForOutput(masterCv.forStandout(cv)), {});
   return r.items.filter((x) => step[x.id]).map((x) => ({ ok: x.ok, title: x.title, text: x.text, fix: x.fix.map((f) => [f.label, f.ask].filter(Boolean).join(": ")).slice(0, 3), step: step[x.id] }));
 }
+// ---- a private link to the Live CV (accounts/livelink.js) ----
+const masterLink = async (req) => { try { const r = await livelink.find(req, { source: "master" }); return r && r.on_cv ? livelink.urlOf(BASE, r.id) : ""; } catch (_) { return ""; } };
+// Switched off in their account since? Then it comes off the CV and letter too,
+// so nobody sends out a dead link. If we can't tell, it's left as it was.
+async function stillThere(req, st) {
+  if (!st.live) return null;
+  try { const r = await livelink.find(req, { id: st.live.id }); if (!r) st.live = null; else st.live.onCv = r.on_cv; return r; } catch (_) { return null; }
+}
+const linkRev = (st) => `${st.cvVersion || 0}.${st.cvRev || 0}`;
+app.get("/api/live-link", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!accountsOn()) return res.json({ available: false });
+  if (!req.user || !req.sb) return res.json({ available: true, signedIn: false });
+  try {
+    const st = S(req), m = req.query.from === "master";
+    if (m) {
+      const r = await livelink.find(req, { source: "master" }), mine = r && await loadMaster(req);
+      return res.json({ available: true, signedIn: true, link: r ? { ...livelink.show(BASE, r), old: !!mine && String(mine.updatedAt || "") !== r.rev } : null });
+    }
+    await livelink.list(req); // answers "not switched on yet" if it isn't
+    const r = await stillThere(req, st);
+    res.json({ available: true, signedIn: true, link: r ? { ...livelink.show(BASE, r), old: linkRev(st) !== r.rev } : null });
+  } catch (e) {
+    if (e.setup) return res.json({ available: false });
+    console.error("[livelink] state:", e.message); res.status(500).json({ error: "We couldn't check your private link just now." });
+  }
+});
+app.post("/api/live-link", async (req, res) => {
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  if (!accountsOn() || !req.user || !req.sb) return res.status(401).json({ error: "Please sign in first, so you can switch your link off whenever you like." });
+  const b = req.body || {}, m = b.from === "master", st = S(req);
+  if (b.confirmed !== true) return res.status(400).json({ error: CONFIRM_NEEDED });
+  try {
+    let cv, title, rev, was;
+    if (m) {
+      const mine = await loadMaster(req);
+      if (!mine || !masterCv.hasContent(mine.cv)) return res.status(400).json({ error: "There's nothing in your master CV yet. Add a few details first." });
+      cv = await standoutFrom(req, { ...mine.cv, usePhoto: b.photo === true }); title = "My master CV"; rev = String(mine.updatedAt || "");
+      was = await livelink.find(req, { source: "master" });
+      await recordConfirmation(req, "master", mine.updatedAt || "");
+    } else {
+      if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
+      was = await stillThere(req, st);
+      cv = baseCv(st); rev = linkRev(st);
+      title = String((st.cv.header || {}).targetRole || "").trim() || "A CV from CV Rewrite";
+      await recordConfirmation(req, "cv");
+    }
+    const row = await livelink.put(req, { was, cv: sanitizeForOutput(cv), source: m ? "master" : "cv", title, rev, phone: b.phone === true, photo: b.photo === true });
+    if (!m) st.live = { id: row.id, onCv: row.on_cv };
+    res.json({ ok: true, link: { ...livelink.show(BASE, row), old: false } });
+  } catch (e) {
+    if (!e.status) console.error("[livelink] make:", e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "We couldn't make your link just now. Please try again." });
+  }
+});
 app.get("/api/master", async (req, res) => {
   if (!needAccount(req, res)) return;
   try {
@@ -1429,7 +1492,8 @@ app.get("/api/master/download", async (req, res) => {
     // Same rule as CV Rewrite: no file until they've ticked the "it's all true" box.
     if (req.query.confirmed !== "1") return res.status(400).json({ error: CONFIRM_NEEDED });
     await recordConfirmation(req, "master", m.updatedAt || "");
-    const clean = sanitizeForOutput(masterCv.forOutput(m.cv));
+    const own = await masterLink(req);
+    const clean = sanitizeForOutput(linked(masterCv.forOutput(m.cv), own));
     // Same designs and formats as CV Rewrite: Word/ATS templates (Word, PDF or
     // ATS-safe PDF) and Designer templates (PDF only).
     const reqId = String(req.query.design || "modern-minimal");
@@ -1440,7 +1504,7 @@ app.get("/api/master/download", async (req, res) => {
       buf = Buffer.from(liveCv.renderLive(sanitizeForOutput(await standoutFrom(req, m.cv)))); ext = "html"; label = "Live";
     } else if (isStandout(reqId) && type === "pdf") {
       if (!weasyAvailable()) return res.status(503).json({ error: "The PDF isn't available just now. Please try Word instead." });
-      const full = { ...(await standoutFrom(req, m.cv)) };
+      const full = linked(await standoutFrom(req, m.cv), own);
       buf = (await sizing.fit(full, (STANDOUT_TEMPLATES.find((t) => t.id === reqId) || {}).pages || 3, (c) => renderHtmlPdf(renderStandout(sanitizeForOutput(c), reqId)), { auto: true })).buf; ext = "pdf"; label = reqId.replace(/^s-/, "");
     } else if (isStandout(reqId)) {
       // A Stand out design as Word, or ATS-safe: the plain, editable layout.
@@ -1449,7 +1513,7 @@ app.get("/api/master/download", async (req, res) => {
       buf = ats ? await docxToPdf(docx) : docx; ext = ats ? "pdf" : "docx"; label = ats ? "ATS" : "Word";
     } else if (fresh.isFresh(reqId) && (type === "pdf" || type === "")) {
       if (!weasyAvailable()) return res.status(503).json({ error: "The PDF isn't available just now. Please try Word instead." });
-      buf = await renderHtmlPdf(fresh.renderFresh(freshClean(m.cv), reqId)); ext = "pdf"; label = reqId.replace(/^f-/, "");
+      buf = await renderHtmlPdf(fresh.renderFresh(linked(freshClean(m.cv), own), reqId)); ext = "pdf"; label = reqId.replace(/^f-/, "");
     } else if (fresh.isFresh(reqId)) {
       const ats = type === "ats" || type === "ats-pdf";
       const docx = await buildDocx(clean, byId(FRESH_WORD[reqId]), { ats });
@@ -1667,6 +1731,7 @@ app.get("/api/download", async (req, res) => {
   try {
     const st = S(req);
     if (!st.cv) return res.status(400).json({ error: "Nothing generated yet." });
+    await stillThere(req, st);
     // Clean any leftover "[MISSING]" placeholders and drop empty entries, so the
     // file is a tidy CV with unanswered gaps simply left out (the fabricated
     // content was already stripped during the honesty check).
@@ -1814,7 +1879,8 @@ app.get("/api/cover-letter/download", async (req, res) => {
     if (!currentEmail(req)) return res.status(401).json({ error: "Please sign in to download." });
     if (req.query.confirmed !== "1") return res.status(400).json({ error: CONFIRM_NEEDED });
     await recordConfirmation(req, "cover");
-    const cleanCv = sanitizeForOutput(st.cv || {});
+    await stillThere(req, st);
+    const cleanCv = sanitizeForOutput(linked(st.cv || {}, stLink(st)));
     const buf = await buildCoverDocx(st.coverLetter, cleanCv);
     const nameSafe = (cleanCv.header?.name || "cover").replace(/[^\w]+/g, "_");
     const type = (req.query.type || "docx").toLowerCase();

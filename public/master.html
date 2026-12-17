@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/account/account.css?v=20261127-nav">
-<link rel="stylesheet" href="/css/master.css?v=20261217">
+<link rel="stylesheet" href="/css/master.css?v=20261217-link">
 <script defer data-site-id="88bb72ef-58ce-4e73-a307-471e35e35b1b" data-api="https://savri.io" src="https://savri.io/script.js"></script>
 <style id="a11y-base">.skip{position:absolute;left:-9999px;top:8px;z-index:10000;background:#17191C;color:#fff;padding:12px 16px;border-radius:8px;font-weight:700;text-decoration:none}.skip:focus{left:8px}main p a:not(.btn):not([class*="btn"]),footer p a{text-decoration:underline}@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}</style>
 <link rel="stylesheet" href="/account/brush.css?v=20261130b">
@@ -273,6 +273,7 @@
             <button type="button" class="btn btn-ghost" data-type="ats">ATS-safe PDF</button>
             <button type="button" class="btn btn-ghost" data-type="live">Live CV (a web page they can ask questions)</button>
           </div>
+          <div id="live-link" class="ll" data-from="master" hidden></div>
           <p class="small">Applying through an online form? Use the ATS-safe PDF: it's plain and easy for application systems to read. Word versions use a simpler layout so they're easy to edit.</p>
           <details class="more-designs">
             <summary>More designs (the same ones as CV Rewrite)</summary>
@@ -529,7 +530,8 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="confetti" id="confetti" aria-hidden="true"></div>
 
-<script src="/js/master.js?v=20261217" defer></script>
+<script src="/js/master.js?v=20261217-link" defer></script>
+<script src="/js/live-link.js?v=20261217" defer></script>
 <script src="/account/ainudge.js?v=20261121" defer></script>
 <script src="/account/nav.js?v=20261118" defer></script>
 <script src="/easyread.js?v=20261121" defer></script>

@@ -269,3 +269,6 @@ label{font-family:var(--font-label);text-transform:uppercase;letter-spacing:.05e
 
 #phOff[hidden],#othMore[hidden],.more[hidden]{display:none!important}
 html,body{overflow-x:clip}/* a hidden file box poked out by 1px and brought up a sideways scroll bar */
+
+/* The private link to a Live CV (js/live-link.js). */
+.ll{border:2px solid #17191C;border-radius:14px;background:#fff;color:#17191C;padding:20px 22px;margin:18px 0}.ll p{margin:0 0 12px;max-width:44em}.ll .ll-h{margin:0 0 8px}.ll-tick{display:flex!important;gap:10px;align-items:flex-start;margin:0 0 10px!important;font-size:16px!important;font-weight:400!important;line-height:1.45;text-transform:none!important;letter-spacing:normal!important;color:inherit!important;cursor:pointer}.ll-tick input{width:20px!important;height:20px;margin:2px 0 0!important;flex:none}.ll-row{display:flex;flex-wrap:wrap;gap:10px}.ll-row input{flex:1 1 260px;min-width:0;font:inherit;padding:11px 12px;border:1.5px solid #E9DCC8;border-radius:10px;background:#FFF8EE;color:#17191C}.ll-sr{position:absolute;left:-9999px}.ll-more summary{cursor:pointer;font-weight:700;padding:8px 0 12px}.ll p:last-child{margin:0}

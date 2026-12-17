@@ -10,9 +10,10 @@
 //     row level security means they can only ever reach their own rows.
 //   * The secret key is used only by the server, for: deleting an account (and
 //     the saved documents in it), the 12 month closing rule, the monthly
-//     check-in, the one-tap buttons in emails, and the job search status,
-//     photo and saved job roles, always for the signed-in person or the
-//     person a genuine one-tap link was made for.
+//     check-in, the one-tap buttons in emails, the job search status, photo and
+//     saved job roles, always for the signed-in person or the person a genuine
+//     one-tap link was made for, and opening a private Live CV link by its
+//     full address (livelink.js).
 //   * Nothing in this module sends anything to an AI service.
 //
 // Settings (Render -> Environment):
@@ -35,6 +36,7 @@ const jobsearch = require("./jobsearch");
 const weekly = require("./weekly");
 const photo = require("./photo");
 const welcome = require("./welcome");
+const livelink = require("./livelink");
 const aiLevel = require("../lib/aiLevel");
 const { zip } = require("./zip");
 
@@ -122,7 +124,8 @@ function startInactiveAccountJob(opts = {}) {
   const closing = inactive.start({ admin, closeAccount: (u) => closeAccount(admin, u), ...opts });
   const checkins = jobsearch.start({ admin });
   const mondays = weekly.start({ admin });
-  return { stop: () => { closing && closing.stop(); checkins && checkins.stop(); mondays && mondays.stop(); } };
+  const links = livelink.start({ admin });
+  return { stop: () => { links && links.stop(); closing && closing.stop(); checkins && checkins.stop(); mondays && mondays.stop(); } };
 }
 
 const hasSessionCookie = (req) => /(?:^|;\s*)sb-[^=]+-auth-token/.test(req.headers.cookie || "");
@@ -479,6 +482,8 @@ function mountAccounts(app, opts = {}) {
       stories: await req.sb.from("stories").select("*").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
       // Your career file (empty until it's switched on).
       career_file: await req.sb.from("career_files").select("data, updated_at").eq("user_id", req.user.id).then((r) => (r.data && r.data[0]) || null, () => null),
+      // Private links to a Live CV, with the copy of the CV each one shows.
+      private_links: await req.sb.from("live_links").select("id, title, source, data, phone, photo, created_at, updated_at, expires_at").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
       saved_documents: docs.map((d) => ({
         type: d.kind_label, title: d.title, job_title: d.job_title, company: d.company,
         file: d.file_name, saved_at: d.created_at,
@@ -562,6 +567,7 @@ function mountAccounts(app, opts = {}) {
   // ---- your job hunt and story bank ---------------------------------------------
   require("./jobhunt").mountJobHunt(api, { needUser, writeLimit, requireJson });
   require("./careerfile").mountCareerFile(api, { needUser, writeLimit, requireJson });
+  livelink.mountLiveLinks(api, { needUser, writeLimit, requireJson, base: () => cfg().baseUrl || env("PUBLIC_BASE_URL") || "https://cv.the-common-people.com" });
 
   // ---- delete my account --------------------------------------------------------
   api.post("/delete", authLimit, requireJson, needUser, async (req, res) => {
