@@ -25,7 +25,7 @@ const enhance = require("./lib/enhance");
 const proofread = require("./lib/proofread");
 const htmlPreview = require("./lib/htmlPreview");
 const { DESIGNER_TEMPLATES, isDesigner, renderDesignerHtml } = require("./lib/htmlDesigner");
-const { PALETTES, isStandout, renderStandout, FONT_DIR } = require("./lib/standout");
+const { PALETTES, STANDOUT_TEMPLATES, isStandout, renderStandout, FONT_DIR } = require("./lib/standout");
 const { renderPdf: renderHtmlPdf, available: weasyAvailable } = require("./lib/htmlToPdf");
 const { sanitizeForOutput, hasContent } = require("./lib/sanitize");
 const coverLetter = require("./lib/coverLetter");
@@ -819,8 +819,11 @@ const story = require("./lib/story");
 async function readLibrary(req, st) {
   const f = accountsOn() && req.user && req.sb ? await career.load(req) : null;
   st.library = f && f.on && careerFile.hasContent(f) ? careerFile.asText(f) : "";
-  st.libraryQuotes = f && f.on ? f.quotes : [];
-  st.libraryLooks = f && f.on ? { words: f.words, values: f.values, moments: f.moments } : null;
+  // What's in their master CV comes across too, so nobody types it twice.
+  const m = accountsOn() && req.user && req.sb ? await loadMaster(req).catch(() => null) : null, x = m ? masterCv.extras(m.cv) : { values: [], testimonials: [], moments: [] };
+  const mw = m ? masterCv.forStandout(m.cv).words : [], on = !!(f && f.on), join = (a, b, k) => { const seen = new Set(); return [...a, ...b].filter((v) => { const s = values.flat(v[k]); return s && !seen.has(s) && seen.add(s); }); };
+  st.libraryQuotes = join(x.testimonials, on ? f.quotes : [], "quote");
+  st.libraryLooks = { words: join(on ? f.words : [], mw, "word"), values: join(x.values.map((v) => ({ value: v.value, why: v.proof })), on ? f.values : [], "value"), moments: join(x.moments, on ? f.moments : [], "what") };
 }
 const libraryAnswers = (st) => (st.library ? [{ question: "From my career file: my earlier CVs and answers", answer: st.library, library: true }] : []);
 
@@ -850,7 +853,7 @@ app.post("/api/gaps", async (req, res) => {
       testimonials: [...testimonials.fromCv(st.cvText), ...(st.libraryQuotes || [])].filter((t, i, a) => a.findIndex((x) => x.quote.slice(0, 60) === t.quote.slice(0, 60)) === i).slice(0, testimonials.MAX),
       companyValues: st.companyValues.map((v) => ({ ...v, idea: values.idea(v.value) })),
       valuePicks: values.PICKS,
-      fromFile: st.library ? { words: st.libraryLooks.words.slice(0, 3), values: st.libraryLooks.values, moments: st.libraryLooks.moments.slice(0, 6) } : null,
+      fromFile: st.libraryLooks ? { words: st.libraryLooks.words.slice(0, 3), values: st.libraryLooks.values, moments: st.libraryLooks.moments.slice(0, 6) } : null,
       draftsComing: aiHasKey(),
       sounds: { pairs: soundsLikeYou.pairs(st.advertText), more: soundsLikeYou.more() },
       scoreBefore: matchReport.before(st.gaps),
@@ -1333,6 +1336,20 @@ async function masterShield(req, texts, fn) {
 // A Fresh design downloaded as Word uses the nearest editable Word design.
 const FRESH_WORD = { "f-sunrise": "warm-operational", "f-green": "two-column-sidebar", "f-bold": "bold-header-block", "f-sky": "graduate-entry" };
 const freshClean = (cv) => sanitizeForOutput(masterCv.forFresh(cv));
+// The Stand out designs and the Live CV, from the master CV. Their account photo
+// goes on only if they've ticked to use it.
+const accountPhoto = require("./accounts/photo");
+const photoCache = new Map();
+async function masterPhoto(req, cv) {
+  if (!cv.usePhoto || !accountsOn()) return undefined;
+  try {
+    const buf = await accountPhoto.fileFor(accountsAdmin(), req.user.id); if (!buf) return undefined;
+    const key = crypto.createHash("sha1").update(buf).digest("hex");
+    if (!photoCache.has(key)) { if (photoCache.size > 40) photoCache.clear(); const data = buf.toString("base64"); photoCache.set(key, { data, type: "image/jpeg", ...(await photoLooks.looks(data)) }); }
+    return photoCache.get(key);
+  } catch (e) { console.error("[master] photo:", e.message); return undefined; }
+}
+const standoutFrom = async (req, cv) => ({ ...masterCv.forStandout(cv), photo: await masterPhoto(req, cv) });
 function needAccount(req, res) {
   if (accountsOn() && req.user && req.sb) return true;
   res.status(401).json({ error: "Please sign in to use your master CV.", signIn: "/account/?next=" + encodeURIComponent("/account/me.html") });
@@ -1350,6 +1367,13 @@ const masterFail = (res, e, what) => {
   res.status(500).json({ error: "Something went wrong there. Your work is still on this page, so please try again in a moment." });
 };
 
+// Does it say enough? The same standards as CV Rewrite, without the two that need
+// a job advert. Each thin part says which step to go to.
+function masterStandards(cv) {
+  const step = { jobs: "experience", skills: "strengths", enough: "experience", finished: "experience" };
+  const r = standards.check(sanitizeForOutput(masterCv.forStandout(cv)), {});
+  return r.items.filter((x) => step[x.id]).map((x) => ({ ok: x.ok, title: x.title, text: x.text, fix: x.fix.map((f) => [f.label, f.ask].filter(Boolean).join(": ")).slice(0, 3), step: step[x.id] }));
+}
 app.get("/api/master", async (req, res) => {
   if (!needAccount(req, res)) return;
   try {
@@ -1358,7 +1382,10 @@ app.get("/api/master", async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.json({ cv, saved: !!m, updatedAt: m ? m.updatedAt : null, progress: masterCv.progress(cv), behaviours: require("./lib/behaviours").catalogue(),
       designs: designs.map((d) => ({ id: d.id, name: d.name, category: d.category, description: d.description })),
-      designerTemplates: DESIGNER_TEMPLATES.map((d) => ({ id: d.id, name: d.name, category: d.category, description: d.description })),
+      designerTemplates: DESIGNER_TEMPLATES.filter((d) => !isStandout(d.id)).map((d) => ({ id: d.id, name: d.name, category: d.category, description: d.description })),
+      standoutTemplates: STANDOUT_TEMPLATES.map((d) => ({ id: d.id, name: d.name, category: d.category, description: d.description })),
+      valuePicks: values.PICKS, quoteMax: testimonials.MAX,
+      standards: masterStandards(cv),
       freshTemplates: fresh.FRESH_TEMPLATES.map((d) => ({ id: d.id, name: d.name, category: d.category, description: d.description })),
       writeUp: aiHasKey(),
       voice: !!process.env.OPENAI_API_KEY,
@@ -1380,7 +1407,7 @@ app.post("/api/master", async (req, res) => {
       const { error: e2 } = await req.sb.from("master_cvs").insert({ user_id: req.user.id, data: cv, updated_at: now });
       if (e2) throw new Error(e2.message);
     }
-    res.json({ ok: true, updatedAt: now, progress: masterCv.progress(cv), health: healthCheck.check(cv) });
+    res.json({ ok: true, updatedAt: now, progress: masterCv.progress(cv), health: healthCheck.check(cv), standards: masterStandards(cv) });
   } catch (e) { masterFail(res, e, "save"); }
 });
 
@@ -1409,7 +1436,18 @@ app.get("/api/master/download", async (req, res) => {
     const type = String(req.query.type || "docx").toLowerCase();
     const nameSafe = (clean.header.name || "My").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "My";
     let buf, ext, label;
-    if (fresh.isFresh(reqId) && (type === "pdf" || type === "")) {
+    if (type === "live") {
+      buf = Buffer.from(liveCv.renderLive(sanitizeForOutput(await standoutFrom(req, m.cv)))); ext = "html"; label = "Live";
+    } else if (isStandout(reqId) && type === "pdf") {
+      if (!weasyAvailable()) return res.status(503).json({ error: "The PDF isn't available just now. Please try Word instead." });
+      const full = { ...(await standoutFrom(req, m.cv)) };
+      buf = (await sizing.fit(full, (STANDOUT_TEMPLATES.find((t) => t.id === reqId) || {}).pages || 3, (c) => renderHtmlPdf(renderStandout(sanitizeForOutput(c), reqId)), { auto: true })).buf; ext = "pdf"; label = reqId.replace(/^s-/, "");
+    } else if (isStandout(reqId)) {
+      // A Stand out design as Word, or ATS-safe: the plain, editable layout.
+      const ats = type !== "docx", docx = await buildDocx(clean, byId("modern-minimal"), { ats });
+      if (ats && !libreAvailable()) return res.status(503).json({ error: "The ATS-safe PDF isn't available just now. Please try Word instead." });
+      buf = ats ? await docxToPdf(docx) : docx; ext = ats ? "pdf" : "docx"; label = ats ? "ATS" : "Word";
+    } else if (fresh.isFresh(reqId) && (type === "pdf" || type === "")) {
       if (!weasyAvailable()) return res.status(503).json({ error: "The PDF isn't available just now. Please try Word instead." });
       buf = await renderHtmlPdf(fresh.renderFresh(freshClean(m.cv), reqId)); ext = "pdf"; label = reqId.replace(/^f-/, "");
     } else if (fresh.isFresh(reqId)) {
@@ -1442,7 +1480,7 @@ app.get("/api/master/download", async (req, res) => {
       }
     }
     const fileName = `${nameSafe}_Master_CV_${label}.${ext}`;
-    const mime = ext === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const mime = { pdf: "application/pdf", html: "text/html" }[ext] || "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     res.setHeader("Content-Type", mime);
     res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
     const saved = await req.saveDocument({
@@ -1456,11 +1494,15 @@ app.get("/api/master/download", async (req, res) => {
 
 // The live preview beside the builder: the Fresh design, exactly as the PDF
 // will look, made from what's on the page right now (saved or not).
-app.post("/api/master/preview", (req, res) => {
+app.post("/api/master/preview", async (req, res) => {
   if (!needAccount(req, res)) return;
   if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
   try {
     const cv = masterCv.normalise(req.body && req.body.cv);
+    if (isStandout(String((req.body && req.body.design) || ""))) {
+      res.set("Cache-Control", "no-store");
+      return res.type("html").send(renderStandout(sanitizeForOutput(sizing.trim(await standoutFrom(req, cv), 0).cv), req.body.design, { screen: true }));
+    }
     const id = fresh.isFresh(req.body && req.body.design) ? req.body.design : "f-sunrise";
     res.set("Cache-Control", "no-store");
     res.type("html").send(fresh.renderFresh(freshClean(cv), id, { forScreen: true }));
@@ -1530,6 +1572,14 @@ app.post("/api/master/write", async (req, res) => {
     if (b.task === "proof") {
       const out = await run([], () => masterWriter.proof({ strength: String(b.strength || ""), words: String(b.words || ""), style, styleSample }));
       return res.json({ ok: true, ...out });
+    }
+    if (b.task === "design") {
+      // The headlines and tasks the Stand out designs are built from, written
+      // from the saved CV and checked against it.
+      const m = await loadMaster(req);
+      if (!m) return res.status(400).json({ error: "Add a job or two first." });
+      const out = await run([], () => masterWriter.design({ cv: sanitizeForOutput(masterCv.forStandout(m.cv)), source: masterCv.toText(m.cv) }));
+      return res.json({ ok: true, story: out || null });
     }
     if (b.task === "video") {
       // Planned from the saved master CV, so the page saves first.

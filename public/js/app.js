@@ -288,6 +288,8 @@ function wireValues(g) {
   const kept = new Map((((g.fromFile || {}).values) || []).map((v) => [v.value.toLowerCase(), v.why]));
   const why = (v) => ({ ...v, why: kept.get(v.value.toLowerCase()) || "" });
   addValues((g.companyValues || []).map(why));
+  // Values they've already given us an example for, in their CV Builder or career file.
+  addValues((((g.fromFile || {}).values) || []).slice(0, 3).map((v) => ({ value: v.value, why: v.why, theirs: false })));
   $("#valAdd").onclick = async () => {
     const t = $("#valPaste").value.trim(), m = $("#valMsg"); if (!t) { m.textContent = "Paste or type their values first."; return; }
     try {
