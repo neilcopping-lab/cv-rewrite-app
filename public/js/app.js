@@ -201,14 +201,16 @@ function renderGaps(g) {
   }
   if (g.note) { const n = $("#gapNote"); n.classList.remove("hidden"); n.textContent = g.note; }
   renderRecord(g.record);
+  renderOthers(g.testimonials || [], g.sounds, g);
   const reqs = g.requirements || [];
   const covered = reqs.filter((r) => r.status === "covered").length;
   const thin = reqs.filter((r) => r.status === "thin").length;
   const missing = reqs.filter((r) => r.status === "missing").length;
   $("#reqSummary").innerHTML = reqs.length
-    ? `<div class="notice">Against the advert, <strong>${covered}</strong> requirements are already covered by your CV, <strong>${thin}</strong> are thin and <strong>${missing}</strong> are missing. We only ask about genuine gaps.</div>`
+    ? `<div class="notice">Against the advert, <strong>${covered}</strong> requirements are already covered by your CV, <strong>${thin}</strong> are thin and <strong>${missing}</strong> are missing. We only ask about genuine gaps.${typeof g.scoreBefore === "number" ? ` Your CV is at about <strong>${g.scoreBefore}%</strong> for this job right now.` : ""}</div>`
     : "";
   STATE.questions = [
+    ...(g.aboutYou || []),
     ...(g.priorityQuestions || []).map((q) => ({ ...q, priority: true })),
     ...(g.gapQuestions || []),
     ...(g.sectionQuestions || [])
@@ -219,20 +221,185 @@ function renderGaps(g) {
     return;
   }
   $("#questions").innerHTML =
-    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first ones are about what this job cares about most, so the more real detail you give (how many people, where, what changed), the better your CV. Skip anything that's already on your CV.</p>` +
+    `<h3 style="margin:18px 0 4px">A few questions</h3><p class="muted" style="margin:0 0 8px">All optional. The first few are about <strong>you</strong>, because your CV opens with a statement of intent: who you are and what you'd set out to do. That's why it won't sound like everyone else's. Then it's what this job cares about most. Stuck? Tap an idea to start a line, then finish it your way. If there's something you haven't done, say so and say how you'd get there. Employers respect a straight answer.</p>` +
     STATE.questions.map((q, i) => {
-      const tag = q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
+      const tag = q.about ? (q.section || "About you") : q.priority ? "Matters most for this job" : q.requirement ? "Gap" : (q.section || "Optional");
       const id = q.id || "q" + i;
       return `<div class="q" data-qid="${id}">
         <div class="tag">${tag}</div>
         <div class="qtext">${q.question}</div>
-        <textarea data-answer="${id}" placeholder="Optional - leave blank if it's already on your CV"></textarea>
+        ${(q.ideas || []).length ? `<div class="idea-row" role="group" aria-label="Ideas to get you started"><span class="idea-lead">${q.about ? "Start with:" : "Might be something like:"}</span>${q.ideas.map((t) => `<button type="button" class="idea" data-idea="${id}">${escHtml(t)}</button>`).join("")}</div>` : ""}
+        <textarea data-answer="${id}" rows="4" placeholder="${q.about ? "Say it the way you'd say it out loud" : "Optional. Leave blank if it's already on your CV"}"></textarea>
         <button class="btn ghost" style="font-size:13px;padding:8px 12px" data-rec="${id}">● Record answer</button>
         <span class="muted" data-recs="${id}"></span>
       </div>`;
     }).join("");
+  wireIdeas("#questions");
   wireRecordButtons("#questions");
   storyPickers("#questions [data-answer]");
+  if (g.draftsComing) loadDrafts();
+}
+
+// ── Draft answers (16 Dec 2026) ──
+// A first go at every answer, from their CV and their career file, so they
+// only have to change it or add to it. Never types over anything they've
+// started, and always says where it came from.
+async function loadDrafts(values) {
+  const host = $("#questions"), note = document.createElement("div");
+  if (!values) { note.className = "notice"; note.id = "draftState"; note.setAttribute("role", "status"); note.innerHTML = '<span class="spinner"></span> We\'re writing a first draft of each answer from what you\'ve already told us. Start on any of them, and we won\'t touch yours.'; host.insertBefore(note, host.children[2] || null); }
+  let j = null;
+  try { j = await runJob("/api/drafts", values ? { only: "values", values } : {}); } catch (_) { /* they can write their own */ }
+  let n = 0;
+  const put = (ta, d) => { if (!ta || !d || ta.dataset.draft) return; n++; offerDraft(ta, d); };
+  if (j && j.drafts) {
+    $$("#questions [data-answer]").forEach((ta) => put(ta, j.drafts[ta.dataset.answer]));
+    (j.values || []).forEach((v, i) => $$("#valRows .val-row").filter((r) => r.dataset.val.toLowerCase() === v.toLowerCase()).forEach((r) => put(r.querySelector("textarea"), j.drafts["v" + i])));
+  }
+  if (!values) note.innerHTML = n ? `<strong>We've made a start on ${n} answer${n > 1 ? "s" : ""} for you.</strong> Read each one, change anything that isn't right and fill in the parts in [square brackets]. If you leave a bracket in, we'll leave that bit out.` : "Over to you. We couldn't draft these from what we've got, so your own words are what we need.";
+}
+function offerDraft(ta, d) {
+  const box = document.createElement("p"); box.className = "draft-note small"; box.setAttribute("role", "note");
+  const say = (t) => { box.textContent = t + " "; }, btn = (t, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "draft-b"; b.textContent = t; b.onclick = f; box.appendChild(b); };
+  const use = (focus) => {
+    ta.value = d.draft; ta.dataset.draft = d.draft; ta.classList.add("is-draft"); ta.rows = Math.max(ta.rows, Math.min(8, Math.ceil(d.draft.length / 70) + 1));
+    say(`Our first draft${d.from ? `, from ${d.from}` : ""}. Make it yours.`); btn("Clear it", () => { ta.value = ""; delete ta.dataset.draft; ta.classList.remove("is-draft"); say("Cleared."); btn("Bring our draft back", () => use(true)); ta.focus(); });
+    ta.dispatchEvent(new Event("input", { bubbles: true })); if (focus) ta.focus();
+    // Put the cursor on the first thing to fill in.
+    const m = /\[[^\]]+\]/.exec(d.draft); if (focus && m) ta.setSelectionRange(m.index, m.index + m[0].length);
+  };
+  ta.insertAdjacentElement("afterend", box);
+  ta.addEventListener("input", () => { if (ta.dataset.draft && ta.value !== ta.dataset.draft) ta.classList.remove("is-draft"); });
+  if (ta.value.trim() || document.activeElement === ta) { say("We've got a draft for this one too."); btn("Swap mine for yours", () => use(true)); } else use(false);
+}
+
+// ── Their values and yours (16 Dec 2026) ──
+// Each value needs a real time you did it. No example, and it stays off the CV.
+function valRow(v) {
+  return `<div class="val-row" data-val="${escAttr(v.value)}" data-theirs="${v.theirs ? 1 : 0}"><div class="val-h"><strong>${escHtml(v.value)}</strong><span class="sly-ask">${v.theirs ? "Theirs" : "Yours"}</span><button type="button" class="sly-x" aria-label="Take off ${escAttr(v.value)}">&times;</button></div>
+    <textarea rows="2" maxlength="500" aria-label="A time you did this: ${escAttr(v.value)}" placeholder="${escAttr(v.idea || "A time you did this, and what came of it")}">${escHtml(v.why || "")}</textarea></div>`;
+}
+function addValues(list) {
+  const box = $("#valRows"), have = new Set($$("#valRows .val-row").map((r) => r.dataset.val.toLowerCase())), added = [];
+  for (const v of list) { if (have.size >= 10 || have.has(v.value.toLowerCase())) continue; have.add(v.value.toLowerCase()); box.insertAdjacentHTML("beforeend", valRow(v)); added.push(v.value); }
+  $$("#valRows .sly-x").forEach((b) => (b.onclick = () => { const r = b.closest(".val-row"); $$("#othersBox [data-mine]").forEach((x) => { if (x.dataset.mine === r.dataset.val) x.setAttribute("aria-pressed", "false"); }); r.remove(); }));
+  return added;
+}
+function wireValues(g) {
+  const kept = new Map((((g.fromFile || {}).values) || []).map((v) => [v.value.toLowerCase(), v.why]));
+  const why = (v) => ({ ...v, why: kept.get(v.value.toLowerCase()) || "" });
+  addValues((g.companyValues || []).map(why));
+  // Values they've already given us an example for, in their CV Builder or career file.
+  addValues((((g.fromFile || {}).values) || []).slice(0, 3).map((v) => ({ value: v.value, why: v.why, theirs: false })));
+  $("#valAdd").onclick = async () => {
+    const t = $("#valPaste").value.trim(), m = $("#valMsg"); if (!t) { m.textContent = "Paste or type their values first."; return; }
+    try {
+      const j = await api("/api/values/split", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) });
+      const added = addValues(j.values.map(why));
+      m.textContent = added.length ? `Added ${added.join(", ")}. Now give us a time you did each one.` : j.values.length ? "You've already got those." : "We couldn't find any values in that. Try putting each one on its own line.";
+      if (added.length) { $("#valPaste").value = ""; if (g.draftsComing) loadDrafts(added); }
+    } catch (e) { m.textContent = e.message; }
+  };
+  $$("#othersBox [data-mine]").forEach((b) => (b.onclick = () => {
+    const at = $$("#valRows .val-row").find((r) => r.dataset.val === b.dataset.mine);
+    if (at) at.remove(); else { addValues([why({ value: b.dataset.mine, theirs: false, idea: b.dataset.tip })]); const x = document.querySelector("#valRows .val-row:last-child textarea"); if (x) x.focus(); }
+    b.setAttribute("aria-pressed", at ? "false" : "true");
+  }));
+}
+
+// ── As other people see you (16 Dec 2026) ──
+// Their words go on exactly as written. Your words need a reason each.
+function renderOthers(found, sounds, g = {}) {
+  const box = $("#othersBox"); if (!box) return;
+  const q = (t, i) => `<div class="oth-q" ${i && !t.quote ? "hidden" : ""}>
+      <label>Their words, exactly as they wrote them<textarea rows="3" data-oq="quote" placeholder="Paste a LinkedIn recommendation, a line from an old boss, a thank-you from a customer">${escHtml(t.quote || "")}</textarea></label>
+      <div class="oth-two"><label>Who said it<input type="text" data-oq="name" value="${escAttr(t.name || "")}" placeholder="Their name"></label><label>Who they are to you<input type="text" data-oq="role" value="${escAttr(t.role || "")}" placeholder="Operations Manager, my boss for six years"></label></div></div>`;
+  const list = [0, 1, 2].map((i) => found[i] || {});
+  const tp = [["Age 13", "Got my first paper round"], ["2009", "Stayed at home to bring up my daughter"], ["", "The teacher who told me I could"], ["", "Moved 200 miles for a job and loved it"], ["", "Started again from scratch"], ["", "The day I knew what I wanted to do"]];
+  const theirs = g.companyValues || [], moments = ((g.fromFile || {}).moments) || [];
+  box.innerHTML = `<h3 style="margin:30px 0 4px">What they stand for, and what you stand for</h3>
+    <p class="muted" style="margin:0 0 12px">Most people say "I share your values" and leave it there. You're going to show it. Give us a real time you did each one, and it goes on your CV next to theirs. No example, and it stays off. All optional.</p>
+    <div class="q"><div class="tag">Values</div>
+      <p style="margin:8px 0">${theirs.length ? `The advert says they stand for ${theirs.length === 1 ? "this" : "these"}. When have you done the same?` : "The advert doesn't say what they stand for. Have a look at the About or Careers page on their website and paste their values here."}</p>
+      <div id="valRows"></div>
+      <label for="valPaste" style="margin-top:14px">${theirs.length ? "Found more on their website? Paste them here" : "Their values, from their website"}</label>
+      <textarea id="valPaste" rows="2" placeholder="For example: honesty, people first, own it"></textarea>
+      <p style="margin:8px 0 0"><button type="button" class="btn ghost" id="valAdd" style="font-size:14px;padding:8px 12px">Add their values</button> <span id="valMsg" class="small" role="status"></span></p>
+      <p style="margin:16px 0 0"><strong>And what do you stand for?</strong></p>
+      <div class="idea-row" role="group" aria-label="What you stand for">${(g.valuePicks || []).map((v) => `<button type="button" class="idea" data-mine="${escAttr(v.value)}" data-tip="${escAttr(v.idea)}" aria-pressed="false">${escHtml(v.value)}</button>`).join("")}</div></div>
+    <h3 style="margin:30px 0 4px">The course of your life</h3>
+    <p class="muted" style="margin:0 0 12px">That's what curriculum vitae means. So what were the turning points, in or out of work? They go on <strong>The Course</strong>, a design that draws your life as a line running forwards. All optional.</p>
+    <div class="q"><div class="tag">Turning points</div>
+      ${tp.map(([a, b], i) => `<div class="tp-row"><label><span class="${i ? "sr-only" : ""}">When, if you like</span><input type="text" data-tp="when" maxlength="18" value="${escAttr((moments[i] || {}).when || "")}" placeholder="${escAttr(a || "Any time")}"></label><label><span class="${i ? "sr-only" : ""}">What happened, in a few words</span><input type="text" data-tp="what" maxlength="90" value="${escAttr((moments[i] || {}).what || "")}" placeholder="${escAttr(b)}"></label></div>`).join("")}
+      <p class="small muted" style="margin:10px 0 0">You choose what goes on. Years and ages can give away how old you are, so leave them off if you'd rather. Keep anything private to yourself.</p></div>
+    <h3 style="margin:30px 0 4px">As other people see you</h3>
+    <p class="muted" style="margin:0 0 12px">A few words from someone you've worked with can say more than anything you write yourself. All optional.</p>
+    <div class="q"><div class="tag">In their words</div>
+      ${found.length ? `<p style="margin:8px 0">We found ${found.length === 1 ? "this" : "these"} on your CV. Check ${found.length === 1 ? "it's" : "they're"} right.</p>` : ""}
+      ${list.map(q).join("")}
+      <button type="button" class="btn ghost" id="othMore" style="font-size:14px;padding:8px 12px">+ Add another</button>
+      <label class="oth-ok"><input type="checkbox" id="othersOk"><span>These are real, word for word, and the person knows I'm using them (or they're public on LinkedIn).</span></label></div>
+    <div class="q"><div class="tag">Skills and behaviours</div>
+      <div class="qtext">What sounds most like you?</div>
+      <p class="muted" style="margin:4px 0 10px">Pick one from each pair. Both or neither is fine too. There's no right answer, so choose what's true of you.</p>
+      <div class="sly">${((sounds && sounds.pairs) || []).map((p) => `<div class="sly-pair" role="group" aria-label="${escAttr(p[0].tick)}, or ${escAttr(p[1].tick)}">${p.map((x) => slyBtn(x)).join('<span class="sly-or" aria-hidden="true">or</span>')}</div>`).join("")}</div>
+      ${sounds && sounds.more.length ? `<details class="sly-more"><summary>See ${sounds.more.length} more, or add your own words</summary><div class="idea-row">${sounds.more.map((x) => slyBtn(x)).join("")}</div>
+        <div class="sly-own"><label>Your own word<input type="text" id="slyOwn" maxlength="40" placeholder="For example, curious"></label><button type="button" class="btn ghost" id="slyAdd" style="padding:10px 16px">Add it</button></div></details>` : ""}
+      <div id="slyPicks" aria-live="polite"></div></div>`;
+  wireSounds(((g.fromFile || {}).words) || []);
+  wireValues(g);
+  $("#othMore").onclick = () => { const n = document.querySelector(".oth-q[hidden]"); if (n) { n.hidden = false; n.querySelector("textarea").focus(); } if (!document.querySelector(".oth-q[hidden]")) $("#othMore").hidden = true; };
+}
+function slyBtn(x) {
+  return `<button type="button" class="sly-b" data-sly="${escAttr(x.title)}" aria-pressed="false">${escHtml(x.tick)}${x.asked ? '<span class="sly-ask">In the advert</span>' : ""}</button>`;
+}
+const SLY_MAX = 5;
+function wireSounds(saved = []) {
+  const box = $("#slyPicks"); if (!box) return;
+  let picks = saved.map((w) => w.word);
+  const draw = (focus) => {
+    const kept = new Map($$("#slyPicks .oth-w").map((r) => [r.dataset.word, r.querySelector("input").value]));
+    if (!box.dataset.once) { box.dataset.once = "1"; saved.forEach((w) => kept.set(w.word, w.why)); }
+    $$("#othersBox [data-sly]").forEach((b) => b.setAttribute("aria-pressed", picks.includes(b.dataset.sly) ? "true" : "false"));
+    box.innerHTML = picks.length ? `<p class="sly-h"><strong>Give a real example of each.</strong> It only goes on your CV if there's an example behind it.</p>` +
+      picks.map((w, i) => `<div class="oth-w" data-word="${escAttr(w)}"><label for="sly${i}">${escHtml(w)}</label><input type="text" id="sly${i}" maxlength="260" placeholder="The time you showed it"><button type="button" class="sly-x" aria-label="Take off ${escAttr(w)}">&times;</button></div>`).join("") : "";
+    $$("#slyPicks .oth-w").forEach((r) => {
+      r.querySelector("input").value = kept.get(r.dataset.word) || "";
+      r.querySelector(".sly-x").onclick = () => { picks = picks.filter((w) => w !== r.dataset.word); draw(); };
+    });
+    if (focus) { const x = box.querySelector(".oth-w:last-child input"); if (x) x.focus({ preventScroll: true }); }
+  };
+  const toggle = (w) => {
+    if (picks.includes(w)) picks = picks.filter((x) => x !== w);
+    else if (picks.length >= SLY_MAX) { const h = box.querySelector(".sly-h"); if (h) h.innerHTML = `<strong>You can choose up to five.</strong> Take one off to swap it.`; return; }
+    else picks.push(w);
+    draw();
+  };
+  $$("#othersBox [data-sly]").forEach((b) => (b.onclick = () => toggle(b.dataset.sly)));
+  const own = $("#slyOwn"), add = $("#slyAdd");
+  if (add) add.onclick = () => { const w = own.value.trim(); if (!w) return own.focus(); if (!picks.includes(w)) toggle(w); own.value = ""; };
+  if (own) own.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
+}
+function collectOthers() {
+  const get = (r, a) => ((r.querySelector(a) || {}).value || "").trim();
+  return {
+    values: $$("#valRows .val-row").map((r) => { const t = r.querySelector("textarea"); return { value: r.dataset.val, theirs: r.dataset.theirs === "1", why: t.value.trim(), ...(t.dataset.draft ? { draft: t.dataset.draft } : {}) }; }),
+    moments: $$("#othersBox .tp-row").map((r) => ({ when: get(r, '[data-tp="when"]'), what: get(r, '[data-tp="what"]') })).filter((m) => m.what),
+    testimonials: $$("#othersBox .oth-q").map((r) => ({ quote: get(r, '[data-oq="quote"]'), name: get(r, '[data-oq="name"]'), role: get(r, '[data-oq="role"]') })).filter((t) => t.quote && t.name),
+    words: $$("#slyPicks .oth-w").map((r) => ({ word: r.dataset.word, why: get(r, "input") })).filter((w) => w.word && w.why),
+  };
+}
+
+// Tap an idea: it starts a new line in the box for the person to finish. One
+// they never finish is thrown away by the server, so a tap can't become a claim.
+function wireIdeas(scope) {
+  $$(`${scope} .idea`).forEach((b) => (b.onclick = () => {
+    const ta = document.querySelector(`[data-answer="${b.dataset.idea}"]`); if (!ta) return;
+    const start = `${b.textContent}: `;
+    if (!ta.value.includes(start.trim())) ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + start;
+    b.classList.add("used");
+    ta.focus(); const at = ta.value.indexOf(start) + start.length; ta.setSelectionRange(at, at);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
 }
 
 // ── STEP 2 ──
@@ -243,11 +410,12 @@ $("#go2").onclick = async () => {
     const answers = STATE.questions.map((q) => {
       const id = q.id;
       const ta = document.querySelector(`[data-answer="${id}"]`);
-      return { id, question: q.question, answer: ta ? ta.value.trim() : "", fromStory: !!(ta && ta.dataset.fromStory) };
+      return { id, question: q.question, answer: ta ? ta.value.trim() : "", ...(ta && ta.dataset.draft ? { draft: ta.dataset.draft } : {}), fromStory: !!(ta && ta.dataset.fromStory) };
     }).filter((a) => a.answer);
     STATE.answers = answers;
     const record = collectRecord();
-    const body = { answers };
+    const body = { answers, others: collectOthers() };
+    if (body.others.testimonials.length && !$("#othersOk").checked) { prog.fail("Please tick the box under the quotes to say they're real and you're happy to share them, or clear them."); return; }
     if (record) { body.record = record; body.headline = record.currentTitle; }
     const j = await runJob("/api/generate", body);
     STATE.cv = j.cv; STATE.pendingDraft = j; prog.done(); showStep(3);
@@ -326,7 +494,8 @@ function renderDraft(j) {
          <p><button class="btn" id="resolveBtn">Apply my answers and re-check</button></p>
        </details>`
     : "";
-  renderMatchReport(j.matchReport);
+  renderMatchReport(j.matchReport); loadMarketing();
+  if (typeof j.hasPhoto === "boolean" && $("#phOff")) $("#phOff").hidden = !j.hasPhoto;
   renderRead(j.read || (j.cv && j.cv.read));
   renderCvEdit(j.cv || STATE.cv);
   storySaveOffer();
@@ -348,35 +517,43 @@ function renderDraft(j) {
   $("#reviewBox").innerHTML = notes.length ? `<div class="notice sans"><strong>Automated checks:</strong><br>${notes.map((n) => "• " + n).join("<br>")}</div>` : `<div class="notice sans">Automated checks passed: UK spelling, no banned punctuation, standard headings, every figure traced to your source.</div>`;
   previewDraft();
   const im = $("#includeMatch"); if (im && typeof j.includeMatch === "boolean") im.checked = j.includeMatch;
+  if (typeof j.pages === "number") STATE.pages = j.pages;
+  if (j.palette) STATE.palette = j.palette;
+  syncSize();
 }
 
 // Skills match report: how the rewritten CV lines up with the job advert,
 // requirement by requirement. Private to the candidate, never added to the CV.
 function renderMatchReport(m) {
   const box = $("#matchBox"); if (!box) return;
-  if (!m || !m.total) { box.innerHTML = ""; return; }
-  const label = { strong: "Strong match", partial: "Partial match", gap: "Gap" };
-  const rows = m.rows.map((r, i) => `<div class="mr-row">
-      <span class="mr-pill ${r.status}">${label[r.status]}</span>
-      <div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}${r.byYou ? ' <span class="enh-you">From what you told us</span>' : ""}</div>` : ""}
-        ${r.status !== "strong" ? enhBox("match", i, {
-          open: r.status === "gap" ? "I do have this" : "I can show this better",
-          ask: `How do you meet "${r.requirement}"? Give a real example: where it was, what you did and what happened.`,
-          go: "Add it to my CV", required: true }) : ""}
+  if (!m || !m.total) { box.innerHTML = ""; const c = $("#scoreChip"); if (c) c.hidden = true; return; }
+  const label = { strong: "Strong match", partial: "Partial match", gap: "Not yet" };
+  const todo = m.rows.map((r, i) => ({ ...r, i })).filter((r) => r.status !== "strong").sort((a, b) => b.worth - a.worth);
+  const done = m.rows.filter((r) => r.status === "strong");
+  const row = (r) => `<div class="mr-row">
+      <span class="mr-worth" title="What closing this adds to your score">+${r.worth}%</span>
+      <div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong> <span class="mr-pill ${r.status}">${label[r.status]}</span>
+        ${r.evidence ? `<div class="mr-ev"><b>What you've got:</b> ${escHtml(r.evidence)}${r.byYou ? ` <span class="enh-you">${r.owned ? "Owned up to on your CV, with your plan" : "From what you told us"}</span>` : ""}</div>` : ""}
+        <div class="mr-ev"><b>What's missing:</b> ${escHtml(r.missing)}</div>
+        ${r.nextStep ? `<div class="mr-ev"><b>If you haven't got it yet:</b> ${escHtml(r.nextStep)}</div>` : ""}
+        ${enhBox("match", r.i, {
+          open: r.status === "gap" ? (r.owned ? "Change my answer" : "I do have this, or here's my plan") : "I can show this better",
+          ask: r.status === "gap" ? `"${r.requirement}". Done it? Give a real example. Not done it? Tell us the closest thing you have done, and your cherry on top: how you'd get up to speed.` : `How do you meet "${r.requirement}"? Give a real example: where it was, what you did and what happened.`,
+          go: "Add it to my CV", required: true })}
       </div>
-    </div>`).join("");
-  const gapNote = m.gap
-    ? `<p class="mr-note">Gaps aren't a reason not to apply. They're what to prepare for: be ready to say how you'd close each one, or what you've done that comes close.</p>`
-    : "";
+    </div>`;
+  const up = typeof m.before === "number" && m.before < m.percent;
   box.innerHTML = `<div class="mr">
-    <div class="mr-head"><div><div class="mr-kicker">Your skills match report</div>
-      <div class="mr-sum">${m.total} requirements from the job advert: <strong>${m.strong}</strong> strong, <strong>${m.partial}</strong> partial, <strong>${m.gap}</strong> ${m.gap === 1 ? "gap" : "gaps"}.</div></div>
+    <div class="mr-head"><div><div class="mr-kicker">Your match with this job</div>
+      <div class="mr-sum">${m.percent === 100 ? "Every requirement in the advert has a clear example behind it." : `${m.total} things in the advert. <strong>${m.strong}</strong> strong, <strong>${m.partial}</strong> partly there, <strong>${m.gap}</strong> not yet.`}${up ? ` Your old CV was at about ${m.before}%.` : ""}</div></div>
       <div class="mr-score"><b>${m.percent}%</b><span>match</span></div></div>
     <div class="mr-bar" aria-hidden="true"><i style="width:${m.percent}%"></i></div>
-    <p class="mr-private">${m.basis === "gaps" ? "Based on your original CV against the advert. " : ""}This is just for you. It isn't added to the CV you send.</p>
-    ${m.partial + m.gap ? `<p class="mr-note" style="margin:0 0 8px">Got experience we've missed? Press <strong>I do have this</strong> on any gap and tell us about it. We'll add it to the skills-match page of your CV, after checking it's all yours.</p>` : ""}
-    <details${m.total <= 8 || m.gap + m.partial ? " open" : ""}><summary>See every requirement</summary>${rows}${gapNote}</details>
+    <p class="mr-private"><strong>Only you can see this score.</strong> It's our estimate, it stays here, and it never goes on your CV.</p>
+    ${todo.length ? `<h4 class="mr-h">What would take you from ${m.percent}% to 100%</h4>
+    <p class="mr-note" style="margin:0 0 8px">You don't need 100% to apply. Start at the top, where it counts most, and only add what's true.</p>${todo.map(row).join("")}` : ""}
+    ${done.length ? `<details style="margin-top:12px"><summary>Already strong (${done.length})</summary>${done.map((r) => `<div class="mr-row"><span class="mr-pill strong">Strong</span><div style="flex:1;min-width:0"><strong>${escHtml(r.requirement)}</strong>${r.evidence ? `<div class="mr-ev">${escHtml(r.evidence)}</div>` : ""}</div></div>`).join("")}</details>` : ""}
   </div>`;
+  const chip = $("#scoreChip"); if (chip) { chip.hidden = false; chip.innerHTML = `Your match: <b>${m.percent}%</b>${todo.length ? `<span>Worth the most: ${escHtml(todo[0].requirement)}, +${todo[0].worth}%</span>` : ""}<button type="button" class="btn ghost" id="scoreBack" style="font-size:13px;padding:6px 12px">See what's missing</button><i>Not shown on your CV</i>`; $("#scoreBack").onclick = () => { showStep(3); $("#matchBox").scrollIntoView({ block: "start" }); }; }
   wireEnhance("#matchBox");
 }
 
@@ -467,7 +644,7 @@ async function showPdfPreview(box, id) {
     if (box._pvUrl) URL.revokeObjectURL(box._pvUrl);
     box._pvUrl = URL.createObjectURL(new Blob([buf], { type: "application/pdf" }));
     box.innerHTML = `<iframe title="CV preview" src="${box._pvUrl}#toolbar=0&navpanes=0&view=FitH" style="width:100%;height:900px;border:0;border-radius:6px;background:#fff"></iframe>`;
-    writePageNote(note, buf);
+    if (box.id === "livePreview") writeSizeNote(id); else writePageNote(note, buf);
   } catch (e) {
     if (box.dataset.pvTok !== tok) return;
     box.innerHTML = `<div class="notice sans" role="status" style="margin:0"><strong>The preview didn't load.</strong> ${escHtml(e.message || SERVER_BUSY)}
@@ -489,7 +666,7 @@ function writePageNote(note, b) {
   if (!n) return;
   note.innerHTML = n <= 3
     ? `About <strong>${n} page${n > 1 ? "s" : ""}</strong> in this design.`
-    : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. To shorten it, set older roles to <em>Keep it short</em> or <em>Leave it out</em> at step 2, remove lines at step 3, or untick the skills-match page at step 4.`;
+    : `About <strong>${n} pages</strong> in this design. Most hiring managers prefer two, or three at most for a long career. You can pick the length at step 4.`;
 }
 
 // ── STEP 3 -> 4 ──
@@ -567,8 +744,9 @@ async function loadDesigns() {
     const j = await api("/api/designs");
     STATE.designs = j.designs || [];
     STATE.designerTemplates = j.designerTemplates || [];
+    STATE.palettes = j.palettes || [];
   }
-  STATE.kind = STATE.kind || (isDesignerId(STATE.designId) ? "designer" : "word");
+  STATE.kind = STATE.kind || (isStandoutId(STATE.designId) ? "standout" : isDesignerId(STATE.designId) ? "designer" : "word");
   STATE.designId = STATE.designId || STATE.designs[0].id;
   wireTemplateToggle();
   const pv = $("#prevDesign"), nx = $("#nextDesign");
@@ -595,12 +773,17 @@ function stepDesign(dir) {
   livePreview();
 }
 function isDesignerId(id) { return (STATE.designerTemplates || []).some((t) => t.id === id); }
-function currentList() { return STATE.kind === "designer" ? (STATE.designerTemplates || []) : STATE.designs; }
+const isStandoutId = (id) => (STATE.designerTemplates || []).some((t) => t.id === id && t.tier === "standout");
+function currentList() {
+  const d = STATE.designerTemplates || [];
+  return STATE.kind === "standout" ? d.filter((t) => t.tier === "standout") : STATE.kind === "designer" ? d.filter((t) => t.tier !== "standout") : STATE.designs;
+}
 function wireTemplateToggle() {
-  const w = $("#tplWord"), d = $("#tplDesigner");
+  const w = $("#tplWord"), d = $("#tplDesigner"), so = $("#tplStandout");
+  if (so) so.onclick = () => switchKind("standout");
   if (w) w.onclick = () => switchKind("word");
   if (d) d.onclick = () => switchKind("designer");
-  [["word", w], ["designer", d]].forEach(([k, b]) => {
+  [["word", w], ["designer", d], ["standout", so]].forEach(([k, b]) => {
     if (!b) return; const on = STATE.kind === k;
     b.style.background = on ? "var(--gold)" : ""; b.style.color = on ? "#161F29" : ""; b.style.borderColor = on ? "var(--gold)" : "";
   });
@@ -610,9 +793,11 @@ function switchKind(kind) {
   STATE.kind = kind;
   STATE.designId = (currentList()[0] || {}).id;
   const wb = document.querySelector('[data-dl="docx"]');
-  if (wb) wb.style.display = kind === "designer" ? "none" : "";
+  if (wb) wb.style.display = kind === "word" ? "" : "none";
   const note = $("#tplNote");
-  if (note) note.innerHTML = kind === "designer"
+  if (note) note.innerHTML = kind === "standout"
+    ? '<strong style="color:var(--cream)">Stand out</strong> - for sending straight to a person. The links inside work. If you\'re uploading to a job site, use the ATS-safe PDF instead, because the software that reads those needs a plain layout.'
+    : kind === "designer"
     ? '<strong style="color:var(--cream)">Designer</strong> - premium, print-ready PDF (with an ATS-safe PDF too). Not editable, and Word isn\'t available for these.'
     : '<strong style="color:var(--cream)">Word / ATS</strong> - fully editable, best for online application portals. Downloads as Word, PDF and an ATS-safe version.';
   STATE.designFilter = "All";
@@ -635,13 +820,34 @@ function renderDesignFilters() {
   const host = $("#designFilters");
   if (!host) return;
   // Filters only help the larger Word tier; the 5 designer templates don't need them.
-  if (STATE.kind === "designer") { host.innerHTML = ""; return; }
+  if (STATE.kind !== "word") { host.innerHTML = ""; return; }
   const present = new Set(currentList().map(groupOf));
   const groups = ["All", ...GROUP_ORDER.filter((g) => present.has(g))];
   const active = STATE.designFilter || "All";
   host.innerHTML = groups.map((g) =>
     `<button type="button" class="chip ${g === active ? "on" : ""}" data-filter="${g}">${g}</button>`).join("");
   host.querySelectorAll("[data-filter]").forEach((b) => (b.onclick = () => { STATE.designFilter = b.dataset.filter; renderDesignGrid(); }));
+}
+// Pick the format by the story, not the colour scheme (Neil, 16 Dec 2026).
+const STORIES = [
+  ["Just starting out", "s-verbs", "You've got more than you think, it just isn't job titles yet. This puts what you do first."],
+  ["Changing direction", "s-verbs", "Where you worked matters less than what you can do. Each thing you do comes with the proof."],
+  ["A long career", "s-course", "Draws the whole route, so it reads as a story, not a list."],
+  ["I've got results", "s-boardroom", "Every job becomes a task with a result, and they make the decision."],
+  ["I'm sick of buzzwords", "s-plain", "The corporate version crossed out, and what really happened next to it."],
+  ["They've got a sense of humour", "s-form", "An official form to fill in about you. The red ticks are all true."],
+  ["It's a creative place", "s-fanzine", "Cut out, stuck down and photocopied. Nobody will forget it."],
+  ["They're very corporate", "s-report", "Looks like the annual report on their own shelf, and it's about you."],
+  ["Words are my thing", "s-front-page", "You're the lead story, and every job has a headline."],
+  ["They want a normal CV", "s-classic", "A proper traditional CV, done well. Safe anywhere."],
+  ["They're busy", "s-short", "Two tidy pages they can skim in a minute."],
+];
+function renderStories() {
+  let box = $("#storyBox"); if (!box) { box = document.createElement("div"); box.id = "storyBox"; box.className = "sizer"; $("#palBox").before(box); }
+  box.hidden = STATE.kind !== "standout"; if (box.hidden) return;
+  const on = STORIES[STATE.story];
+  box.innerHTML = `<strong id="storyLabel">What's your story?</strong><p class="small muted" style="margin:4px 0 8px">Tell us which sounds like you, and we'll show you the design that tells it best. Or pick any you like.</p><div class="idea-row" role="group" aria-labelledby="storyLabel">${STORIES.map((x, i) => `<button type="button" class="idea" data-story="${i}" aria-pressed="${STATE.story === i}">${escHtml(x[0])}</button>`).join("")}</div>${on && on[1] === STATE.designId ? `<p class="small" role="status" style="margin:8px 0 0"><strong>${escHtml(((STATE.designerTemplates || []).find((t) => t.id === on[1]) || {}).name || "")}.</strong> ${escHtml(on[2])}</p>` : ""}`;
+  box.querySelectorAll("[data-story]").forEach((b) => (b.onclick = () => { STATE.story = +b.dataset.story; selectDesign(STORIES[STATE.story][1]); }));
 }
 function renderDesignGrid() {
   renderDesignFilters();
@@ -650,7 +856,7 @@ function renderDesignGrid() {
   $("#designGrid").innerHTML = list.map((d) =>
     `<div class="design-card ${d.id === STATE.designId ? "sel" : ""}" data-d="${d.id}">
       <img class="thumb" src="/img/thumbs/${d.id}.png" alt="${d.name}" data-fade-on-error>
-      <span class="pdf-badge">${STATE.kind === "designer" ? "PDF" : "WORD"}</span>
+      <span class="pdf-badge">${STATE.kind === "word" ? "WORD" : "PDF"}</span>
       <div class="meta"><h4>${d.name}</h4><p>${d.description}</p></div>
     </div>`).join("");
   $$("[data-d]").forEach((c) => (c.onclick = () => selectDesign(c.dataset.d)));
@@ -669,10 +875,90 @@ async function selectDesign(id) {
   livePreview();
 }
 function livePreview() {
+  renderPalettes(); renderStories(); syncView();
   // Tell the server which design is selected (keeps session designId in sync),
   // then show the real rendered PDF - identical to the download.
   api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ designId: STATE.designId }) }).catch(() => {});
-  showPdfPreview($("#livePreview"), STATE.designId);
+  if (STATE.view === "edit" && isStandoutId(STATE.designId)) showEditView(); else showPdfPreview($("#livePreview"), STATE.designId);
+}
+
+// Step 4: type on the CV itself (Stand out designs). See public/js/cv-edit.js.
+function syncView() {
+  const t = $("#viewTog"); if (!t) return;
+  t.hidden = !isStandoutId(STATE.designId);
+  const edit = STATE.view === "edit" && !t.hidden;
+  $("#livePreview").classList.toggle("nocopy", !edit); // the preview lock would block typing
+  t.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.view === "edit") === edit ? "true" : "false"));
+  $("#viewNote").textContent = edit ? "Click any words to change them. Point at a section, or tap it, to improve it, move it or hide it. It saves as you go. The page breaks show on the finished pages." : "Something not right? Press Edit on the page and change it where it stands.";
+}
+function showEditView() {
+  const box = $("#livePreview"); box.dataset.pvTok = "edit" + Date.now();
+  box.innerHTML = `<iframe title="Edit your CV" id="editFrame" src="/api/edit-view?design=${encodeURIComponent(STATE.designId)}" style="width:100%;height:min(1000px,88vh);border:0;border-radius:6px;background:#E9EAEC"></iframe>`;
+  $("#sizeNote").textContent = "";
+}
+$$("#viewTog [data-view]").forEach((b) => (b.onclick = () => { STATE.view = b.dataset.view; livePreview(); }));
+window.addEventListener("message", (e) => {
+  const f = $("#editFrame");
+  if (e.origin !== location.origin || !f || e.source !== f.contentWindow || !e.data || !e.data.cvEdit) return;
+  STATE.previewV = (STATE.previewV || 0) + 1;
+  if (e.data.cv) { STATE.cv = e.data.cv; if (STATE.pendingDraft) STATE.pendingDraft.cv = e.data.cv; renderCvEdit(e.data.cv); }
+  loadMarketing();
+});
+
+// Your photo, shrunk here in the browser before it goes anywhere.
+async function setPhoto(data) {
+  const msg = $("#phMsg");
+  try {
+    const j = await api("/api/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
+    STATE.hasPhoto = j.hasPhoto; $("#phOff").hidden = !j.hasPhoto; msg.textContent = j.hasPhoto ? "Added. It only shows on the human version, never on the ATS-safe one." : "Taken off.";
+    STATE.previewV = (STATE.previewV || 0) + 1; livePreview();
+  } catch (e) { msg.textContent = e.message; }
+}
+if ($("#phFile")) $("#phFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const img = await createImageBitmap(f, { imageOrientation: "from-image" }), k = Math.min(1, 1100 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    setPhoto(c.toDataURL("image/jpeg", 0.86));
+  } catch (_) { $("#phMsg").textContent = "We couldn't open that picture. Try a JPG or PNG."; }
+};
+if ($("#phOff")) $("#phOff").onclick = () => setPhoto("");
+
+// Our standards: does it say enough? Each thin part has a box right there to
+// fill it (Neil, 16 Dec 2026: white space should be words that sell you).
+function renderStandards(s) {
+  let box = $("#stdBox"); if (!box) { box = document.createElement("div"); box.id = "stdBox"; $("#mktBox").before(box); }
+  if (!s) { box.innerHTML = ""; return; }
+  const open = new Set([...box.querySelectorAll(".enh-panel:not(.hidden)")].map((x) => x.id)); if (open.size) return; // they're typing
+  const todo = s.items.filter((x) => !x.ok), done = s.items.filter((x) => x.ok);
+  box.innerHTML = `<div class="mk"><h3>Does it say enough?</h3>
+    <p>White space never got anyone an interview. ${todo.length ? `Your CV meets <strong>${s.met} of our ${s.total}</strong> standards. Here's what would make it stronger. We write it up, check it's true to what you told us, and put it straight in.` : "Your CV meets every one of our standards. It's full, it's specific and it's all yours."}</p>
+    ${STATE.stdMsg ? `<p class="${STATE.stdMsg.ok ? "enh-ok" : "enh-warn"}" role="status"><strong>${escHtml(STATE.stdMsg.text)}</strong></p>` : ""}
+    ${todo.map((x) => `<div class="mk-row"><span class="mk-s">Needs more</span><div><h4>${escHtml(x.title)}</h4><p>${escHtml(x.text)}</p>
+      ${x.fix.map((f) => f.kind === "lost" ? `<p class="mk-q"><strong>${escHtml(f.label)}</strong> ${escHtml(f.text)}</p>` : `<div class="std-fix"><strong>${escHtml(f.label)}</strong>${enhBox(f.kind, f.index, { open: "Add more here", ask: f.ask, go: "Put it in my CV", required: f.kind !== "skills" }).replace(/enh-(\w+)-(\d+)/g, "std-$1-$2")}</div>`).join("")}</div></div>`).join("")}
+    ${done.length ? `<details style="margin-top:12px"><summary>Already there (${done.length})</summary>${done.map((x) => `<p style="margin:8px 0 0"><strong>${escHtml(x.title)}.</strong> ${escHtml(x.text)}</p>`).join("")}</details>` : ""}</div>`;
+  STATE.stdMsg = null;
+  wireEnhance("#stdBox");
+}
+
+// The marketing check: seven well-known marketing ideas, asked of your CV.
+async function loadMarketing() {
+  const box = $("#mktBox"); if (!box) return;
+  let m; try { m = await api("/api/marketing-check"); } catch (_) { box.innerHTML = ""; return; }
+  renderStandards(m.standards);
+  const jump = { statement: "Change my opening", match: "See what they've asked for", others: "Add someone's words" };
+  box.innerHTML = `<div class="mk"><h3>Marketing check</h3>
+    <p>Your CV is an advert, and you're what it's selling. These are the ideas marketing people have used for years. <strong>${m.working} of ${m.total}</strong> are working on your CV. This is only for you, and none of it goes on your CV.</p>
+    ${[...m.items].sort((a, b) => a.ok - b.ok).map((x) => `<div class="mk-row ${x.ok ? "ok" : ""}"><span class="mk-s">${x.ok ? "Working" : "Worth a look"}</span><div>
+      <h4>${escHtml(x.title)}</h4><p>${escHtml(x.text)}</p>
+      ${x.quote && !x.ok ? `<p class="mk-q">${escHtml(x.quote)}</p>` : ""}
+      ${(x.lines || []).map((l) => `<button type="button" class="mk-line" data-mk-path="${escAttr(l.path)}"><span>${escHtml(l.text)}</span><b>${escHtml(l.ask || "So what?")}</b></button>`).join("")}
+      ${!x.ok && jump[x.go] ? `<button type="button" class="btn ghost mk-go" data-mk="${x.go}">${jump[x.go]}</button>` : ""}
+      <details><summary>The idea behind it</summary><p><strong>${escHtml(x.idea)}.</strong> ${escHtml(x.from)}.</p></details></div></div>`).join("")}</div>`;
+  const to = (sel) => { const n = document.querySelector(sel); if (n) { n.scrollIntoView({ block: "center" }); if (n.isContentEditable) n.focus(); } };
+  box.querySelectorAll("[data-mk-path]").forEach((b) => (b.onclick = () => to(`#cvEdit [data-path="${b.dataset.mkPath}"]`)));
+  box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = () => { if (b.dataset.mk === "others") { showStep(2); to("#othersBox"); } else to(b.dataset.mk === "match" ? "#matchBox" : '#cvEdit [data-path="personalStatement"]'); }));
+  const chip = $("#mktChip"); if (chip) { chip.hidden = false; chip.innerHTML = `Marketing check: <b>${m.working} of ${m.total}</b> working<button type="button" class="btn ghost" style="font-size:13px;padding:6px 12px">See what to fix</button>`; chip.querySelector("button").onclick = () => { showStep(3); to("#mktBox"); }; }
 }
 
 // ── Accounts + credits ──
@@ -1113,6 +1399,29 @@ async function recordAnswer(id, target) {
     .catch(() => {});
 })();
 
+// ── Your career file (16 Dec 2026) ──
+// Everything they've told us on other CVs, kept in their own account. Off until
+// they switch it on. If it isn't available yet, none of this shows.
+(function () {
+  const box = document.getElementById("careerBox"); if (!box) return;
+  const call = (url, body) => fetch(url, body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { credentials: "same-origin", cache: "no-store" }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't work. Please try again."); return j; });
+  const many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const draw = (j) => {
+    box.classList.remove("hidden");
+    if (!j.on) {
+      box.innerHTML = `<strong>Never write it twice.</strong> Switch on your career file and we'll keep your CVs, your answers and your edits in your own account. Your next CV starts from all of it, and we draft the answers for you. Only you can see it. Take anything out, or switch it off, whenever you like.
+        <p style="margin:10px 0 0"><button type="button" class="btn ghost" id="cfOn" style="padding:8px 14px;font-size:14px">Switch it on</button> <span id="cfMsg" class="small" role="status"></span></p>`;
+      document.getElementById("cfOn").onclick = (e) => { e.target.disabled = true; const m = document.getElementById("cfMsg"); m.textContent = "One moment…"; call("/api/account/career-file", { on: true }).then(() => call("/api/account/career-file")).then(draw).catch((x) => { m.textContent = x.message; e.target.disabled = false; }); };
+      return;
+    }
+    const c = j.counts;
+    box.innerHTML = `<strong>Your career file is on.</strong> ${c.cvs || c.answers || c.jobs ? `It holds ${many(c.cvs, "CV")}, ${many(c.answers, "answer")} and ${many(c.lines, "line")} from ${many(c.jobs, "job")}. We'll read all of it for this one.` : "It's empty for now. It fills up as you go."} <a href="/account/me.html#career-card">See what's in it</a>
+      ${j.cvs.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"><label for="cfPick" style="margin:0">Start from</label><select id="cfPick" style="max-width:100%;padding:9px 10px;font:inherit;font-size:15px">${j.cvs.map((v) => `<option value="${escAttr(v.id)}">${escHtml(v.title)}${v.at ? `, ${escHtml(v.at.split("-").reverse().join("/"))}` : ""}</option>`).join("")}</select><button type="button" class="btn ghost" id="cfUse" style="padding:8px 14px;font-size:14px">Use this CV</button> <span id="cfMsg" class="small" role="status"></span></div>` : ""}`;
+    const b = document.getElementById("cfUse"); if (b) b.onclick = () => { const m = document.getElementById("cfMsg"); call("/api/account/career-file/cv/" + encodeURIComponent(document.getElementById("cfPick").value)).then((x) => { const t = document.getElementById("cvText"), f = document.getElementById("cvFile"); t.value = x.text; if (f) f.value = ""; t.dispatchEvent(new Event("input", { bubbles: true })); m.textContent = "It's in the box below. Now add the job advert."; }).catch((x) => { m.textContent = x.message; }); };
+  };
+  call("/api/account/career-file").then(draw).catch(() => {});
+})();
+
 // ── Story bank ──
 // Signed-in people can drop a story they saved (in their account, the CV
 // Builder or Interview Prep) into any question, and save their answers back.
@@ -1299,6 +1608,7 @@ function collectRecord() {
 const SRC = {
   cv: ["From your CV", "#5B5F66", "#F2EEE6"],
   answer: ["From your answer", "#0B6E63", "#E3F4F1"],
+  file: ["From your career file", "#1F6B45", "#E6F4EC"],
   story: ["From your story bank", "#6B3FA0", "#F1E9FB"],
   you: ["You wrote this", "#17191C", "#FFE9D2"],
   written: ["Written from your CV", "#5B5F66", "#F2EEE6"],
@@ -1311,6 +1621,14 @@ function lineHtml(path, text, src, label) {
     <span class="cq-txt" data-path="${escAttr(path)}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${escAttr(label)}" tabindex="0" style="flex:1;min-width:0;padding:2px 4px;border-radius:6px;outline-offset:2px">${escHtml(text)}</span>
     <button type="button" class="cq-del" data-path="${escAttr(path)}" aria-label="Remove: ${escAttr(String(text).slice(0, 60))}" title="Remove this line" style="flex:none;background:none;border:0;color:#9A3412;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px">&times;</button>
   </div>`;
+}
+
+// Their values with your proof beside them, and a box for any still missing one.
+function valuesHtml(cv) {
+  const rows = cv.values || [], rep = ((STATE.pendingDraft || {}).valuesReport) || [], open = rep.filter((v) => !v.ok);
+  if (!rows.length && !open.length) return "";
+  return `<p class="small" style="margin:14px 0 4px;font-weight:700">${rep.length ? "Their values, and where you've lived them" : "What you stand for"}</p>${rows.map((v, i) => lineHtml(`values.${i}.proof`, v.proof, v.raw ? "you" : "written", `Your proof for ${v.value}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px;max-width:34%">${escHtml(v.value)}:</strong><span class="cq-txt"`)).join("")}
+    ${open.length ? `<p class="small muted" style="margin:8px 0 2px">They say they stand for ${open.length === 1 ? "this" : "these"} too. ${open.length === 1 ? "It isn't" : "They aren't"} on your CV, because we haven't got a real example yet.</p>${open.map((v) => `<div class="std-fix"><strong>${escHtml(v.value)}</strong>${enhBox("values", v.index, { open: "I've done this", ask: `${v.idea}. What happened?`, go: "Put it next to theirs", required: true })}</div>`).join("")}` : ""}`;
 }
 
 function renderCvEdit(cv) {
@@ -1332,21 +1650,24 @@ function renderCvEdit(cv) {
   }).join("");
   const skills = (cv.skills || []).map((s, i) => lineHtml(`skills.${i}.proof`, `${s.proof}`, (cv.skillSources || [])[i] || "cv", `Proof for ${s.skill}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(s.skill)}:</strong><span class="cq-txt"`)).join("");
   const nSkills = (cv.skills || []).length;
-  const matchRows = (cv.skillsMatch || []).map((m, i) => lineHtml(`skillsMatch.${i}.proof`, m.proof, "cv", `Proof for ${m.requirement}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(m.requirement)}:</strong><span class="cq-txt"`).replace(/<span style="flex:none;margin-top:2px"><span class="cq-src[\s\S]*?<\/span><\/span>/, "")).join("");
+  const matchRows = (cv.skillsMatch || []).map((m, i) => lineHtml(`skillsMatch.${i}.proof`, m.proof, "cv", `Proof for ${m.requirement}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px">${escHtml(m.requirement)}${m.status === "gap" ? " (not yet)" : m.status === "partial" ? " (partly)" : ""}:</strong><span class="cq-txt"`).replace(/<span style="flex:none;margin-top:2px"><span class="cq-src[\s\S]*?<\/span><\/span>/, "") + (m.plan ? lineHtml(`skillsMatch.${i}.plan`, m.plan, "answer", `Your plan for ${m.requirement}`).replace('<span class="cq-txt"', `<em style="flex:none;margin-top:2px">How I'd close it:</em><span class="cq-txt"`) : "")).join("");
   const ints = (cv.interests || []).map((t, i) => lineHtml(`interests.${i}`, t, (cv.interestSources || [])[i] || "cv", `Interest ${i + 1}`)).join("");
   box.innerHTML = `<div class="q" style="padding:16px;margin-top:16px">
     <div class="tag">Your CV, line by line</div>
-    <p class="muted" style="margin:6px 0 10px">Each line says where it came from. Click any line to change it, or press &times; to remove it. Changes are saved as you go and the preview below updates.</p>
+    <p class="muted" style="margin:6px 0 10px">Each line says where it came from. Click any line to change it, or press &times; to remove it. Changes are saved as you go and the preview below updates. We've written more than you need, on purpose: at step 4 you pick the length, and the most important lines go first.</p>
     <p class="small" style="margin:0 0 4px;font-weight:700">The line under your name</p>
     ${lineHtml("header.targetRole", (cv.header && cv.header.targetRole) || "", cv.headlineSource || "cv", "The line under your name").replace(/<button[\s\S]*?<\/button>/, "")}
-    <p class="small" style="margin:12px 0 4px;font-weight:700">Opening paragraph</p>
-    ${lineHtml("personalStatement", cv.personalStatement || "", cv.statementBy === "you" ? "you" : "written", "Opening paragraph").replace(/<button[\s\S]*?<\/button>/, "")}
-    ${enhBox("statement", 0, { open: "Doesn't sound quite like you? Tell us more", ask: "Tell us a bit more about you: what you do, what you care about in your work, and why this job. Write it the way you'd say it.", go: "Rewrite my opening paragraph", required: true })}
+    <p class="small" style="margin:12px 0 4px;font-weight:700">Your statement of intent <span class="muted" style="font-weight:400">(who you are, what you stand for and what you'd do in this job)</span></p>
+    ${lineHtml("personalStatement", cv.personalStatement || "", cv.statementBy === "you" ? "you" : "written", "Your statement of intent").replace(/<button[\s\S]*?<\/button>/, "")}
+    ${enhBox("statement", 0, { open: "Doesn't sound quite like you? Tell us more", ask: "Forget your job title. What's the one thing you want them to remember? What do you stand for? What would you want to have done six months in? Write it the way you'd say it.", go: "Rewrite my statement of intent", required: true })}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Key skills <span class="muted" style="font-weight:400">(${nSkills})</span></p>${skills}
     <button type="button" class="btn ghost cq-add" data-path="skills.new" data-placeholder="Skill: a line of proof, e.g. Team leadership: ran a team of six at Halton" style="padding:4px 2px;font-size:13px">+ Add a skill</button>
     ${enhBox("skills", 0, { open: "Find more key skills", ask: "Anything you're good at that we've missed? Tell us and we'll add it, or leave this blank and we'll look again at your CV.", go: "Find more key skills", required: false })}
     ${matchRows ? `<p class="small" style="margin:14px 0 4px;font-weight:700">Skills-match page</p><p class="small muted" style="margin:0 0 4px">What the advert asks for, and your proof. To add one, press <strong>I do have this</strong> in your skills match report.</p>${matchRows}` : ""}
+    ${valuesHtml(cv)}
     <p class="small" style="margin:14px 0 0;font-weight:700">Career history</p>${roleBlocks}
+    ${(cv.words || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What you'd get from me</p>${cv.words.map((w, i) => lineHtml(`words.${i}.why`, w.why, "you", `Why ${w.word}`).replace('<span class="cq-txt"', `<strong style="flex:none;margin-top:2px;max-width:34%">${escHtml(w.claim || w.word)}:</strong><span class="cq-txt"`)).join("")}` : ""}
+    ${(cv.testimonials || []).length ? `<p class="small" style="margin:14px 0 4px;font-weight:700">What people say about you <span class="muted" style="font-weight:400">(their words, so you can take one off but not change it)</span></p>${cv.testimonials.map((t, i) => lineHtml(`testimonials.${i}.quote`, `${t.quote} (${t.name})`, "you", `What ${t.name} said`).replace('contenteditable="true" role="textbox" aria-multiline="true"', 'data-fixed="1"').replace(chip("you"), "")).join("")}` : ""}
     <p class="small" style="margin:14px 0 4px;font-weight:700">Interests</p>${ints}
     <button type="button" class="btn ghost cq-add" data-path="interests.new" style="padding:4px 2px;font-size:13px">+ Add an interest</button>
     <p class="small muted" id="cvEditMsg" role="status" style="margin:8px 0 0"></p>
@@ -1397,9 +1718,10 @@ async function runEnhance(box) {
   try {
     const j = await runJob("/api/enhance", { kind, index, note });
     STATE.cv = j.cv;
-    if (STATE.pendingDraft) { STATE.pendingDraft.cv = j.cv; STATE.pendingDraft.matchReport = j.matchReport; }
+    if (STATE.pendingDraft) { STATE.pendingDraft.cv = j.cv; STATE.pendingDraft.matchReport = j.matchReport; if (j.valuesReport) STATE.pendingDraft.valuesReport = j.valuesReport; }
+    if (box.closest("#stdBox")) { box.querySelector(".enh-panel").classList.add("hidden"); STATE.stdMsg = { text: j.message, ok: j.added }; }
     renderMatchReport(j.matchReport);
-    renderCvEdit(j.cv);
+    renderCvEdit(j.cv); loadMarketing();
     if (j.added) refreshPreviewSoon();
     // The boxes were drawn again: put the message back where they pressed.
     const where = document.querySelector(`[data-enh-msg="${kind}:${index}"]`) || ((kind === "match") ? $("#matchBox") : null);
@@ -1424,12 +1746,13 @@ async function saveLine(path, value) {
     const j = await api("/api/draft/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, value }) });
     STATE.cv = j.cv; if (STATE.pendingDraft) STATE.pendingDraft.cv = j.cv;
     if (msg) msg.textContent = j.broken ? "Saved. That line looks unfinished, so give it another read." : "Saved.";
-    refreshPreviewSoon();
+    refreshPreviewSoon(); loadMarketing();
     return true;
   } catch (e) { if (msg) msg.textContent = "⚠ " + e.message; return false; }
 }
 function wireCvEdit() {
   $$("#cvEdit .cq-txt").forEach((el) => {
+    if (el.dataset.fixed) { el.removeAttribute("tabindex"); return; }
     el.dataset.was = el.textContent;
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el.blur(); } });
     el.addEventListener("blur", async () => {
@@ -1458,6 +1781,36 @@ function renderRead(read) {
     <strong>A hiring manager's read.</strong> ${escHtml(read.verdict || "")}
     ${(read.issues || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer">What they noticed (${read.issues.length})</summary><ul style="margin:6px 0 0 18px">${read.issues.map((x) => `<li>${escHtml(x)}</li>`).join("")}</ul><p class="small muted" style="margin:6px 0 0">We've already fixed repeats and anything that contradicted the rest of your CV. The rest is worth a look in the lines below.</p></details>` : ""}
   </div>`;
+}
+
+// Step 4: which colour, for the Stand out designs and the Live CV.
+function renderPalettes() {
+  const row = $("#palRow"); if (!row) return;
+  $("#palBox").hidden = STATE.kind !== "standout";
+  const d = (STATE.designerTemplates || []).find((t) => t.id === STATE.designId) || {}, on = STATE.palette || d.palette;
+  row.innerHTML = (STATE.palettes || []).map((p) => `<button type="button" data-pal="${p.id}" aria-pressed="${p.id === on}"><i style="background:${p.field}"></i><i style="background:${p.ink}"></i>${escHtml(p.name)}</button>`).join("");
+  row.querySelectorAll("[data-pal]").forEach((b) => (b.onclick = async () => {
+    STATE.palette = b.dataset.pal; renderPalettes();
+    try { await api("/api/draft/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ palette: STATE.palette }) }); STATE.previewV = (STATE.previewV || 0) + 1; livePreview(); } catch (_) {}
+  }));
+}
+
+// Step 4: how long? It never rewrites the CV, it changes how much shows.
+function syncSize() { $$("#sizeRow [data-pages]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.pages === (STATE.pages || 0) ? "true" : "false")); }
+$$("#sizeRow [data-pages]").forEach((b) => (b.onclick = async () => {
+  STATE.pages = +b.dataset.pages; syncSize();
+  $("#sizeNote").textContent = STATE.pages ? `Fitting your CV to ${STATE.pages} page${STATE.pages > 1 ? "s" : ""}. We draw it for real and count, so give it a few seconds…` : "";
+  try { await api("/api/draft/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pages: STATE.pages }) }); STATE.previewV = (STATE.previewV || 0) + 1; livePreview(); }
+  catch (e) { $("#sizeNote").textContent = "We couldn't change the length just now. Please try again."; }
+}));
+async function writeSizeNote(id) {
+  const n = $("#sizeNote"); if (!n) return;
+  try {
+    const j = await api(`/api/size?design=${encodeURIComponent(id)}`);
+    if (id !== STATE.designId) return;
+    n.innerHTML = `${j.space ? `<p class="spacewarn"><strong>${escHtml(j.space)}</strong> <button type="button" class="btn ghost" id="fillIt" style="font-size:13px;padding:6px 12px">Show me what to add</button></p>` : ""}${escHtml(j.message || "")}${(j.left || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer">${j.left.length} thing${j.left.length > 1 ? "s" : ""} left off to keep it there. Nothing's lost</summary><ul style="margin:6px 0 0 18px">${j.left.map((x) => `<li>${escHtml(x)}</li>`).join("")}</ul></details>` : ""}`;
+    const b = $("#fillIt"); if (b) b.onclick = () => { showStep(3); const s = $("#stdBox"); if (s) s.scrollIntoView({ block: "start" }); };
+  } catch (_) { n.textContent = ""; }
 }
 
 // Step 4: include the skills-match page or not.

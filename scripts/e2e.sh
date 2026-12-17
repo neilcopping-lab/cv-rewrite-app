@@ -33,10 +33,22 @@ curl -s -c $J -b $J -X POST $B/api/auth/verify-code -H 'Content-Type: applicatio
 chk "signed in" "$(has /tmp/auth2.json '"signedIn":true')"
 curl -s -c $J -b $J -X POST $B/api/gaps -H 'Content-Type: application/json' -d '{}' -o /tmp/r2.json
 chk "two-pass gap engine" "$(has /tmp/r2.json french)"
+chk "company values come from the advert" "$(has /tmp/r2.json '"value":"Say it early","theirs":true')"
+chk "...and one that isn't in it is thrown away" "$(hasnt /tmp/r2.json 'Invented value')"
+# Draft answers: a first go at each, from what they've told us (16 Dec 2026).
+job /api/drafts '{}' /tmp/d1.json
+chk "a draft answer comes back with the gap marked" "$(has /tmp/d1.json 'who?')"
+chk "...but never one with a figure they didn't give us" "$(hasnt /tmp/d1.json '99,999')"
+curl -s -c $J -b $J -X POST $B/api/values/split -H 'Content-Type: application/json' -d '{"text":"Own it: we take responsibility. \nPeople first"}' -o /tmp/v1.json
+chk "pasted values are split up" "$(has /tmp/v1.json '"value":"Own it"' )"
 job /api/generate '{"answers":[{"id":"s_statement","answer":"events for a family firm"}]}' /tmp/r3.json
 chk "fabrication gate blocks download" "$(has /tmp/r3.json '\"downloadBlocked\":true')"
 chk "invented 30% caught" "$(has /tmp/r3.json '30%')"
 chk "unclaimed Fluent French caught" "$(has /tmp/r3.json 'fluent french')"
+job /api/generate '{"answers":[{"id":"g1","question":"Onboarding?","answer":"I rebuilt it. I worked on it with [who?].","draft":"Ours was different"}],"others":{"values":[{"value":"Say it early","theirs":true,"why":"I rang a client before the price went up"},{"value":"Own it","theirs":true,"why":""}]}}' /tmp/r3b.json
+chk "a value goes on with the time they lived it" "$(has /tmp/r3b.json 'rang a client before the price went up')"
+chk "a value with no example stays off, and we ask" "$(has /tmp/r3b.json '"value":"Own it"[^}]*"ok":false')"
+chk "nothing in square brackets reaches the CV" "$(hasnt /tmp/r3b.json 'who?')"
 job /api/resolve '{"resolutions":[{"item":"skill: Fluent French","answer":"I do not speak French, leave it out."}]}' /tmp/r4.json
 chk "clean after resolve" "$(has /tmp/r4.json '\"downloadBlocked\":false')"
 # "Make it better" options at step 3 (30 Nov 2026).
@@ -69,6 +81,16 @@ chk "...and lists the change" "$(has /tmp/p1.json '"before":"Cooking for teh fam
 chk "...but never changes a number" "$(hasnt /tmp/p1.json '15 enterprise')"
 curl -s -c $J -b $J -X POST $B/api/proofread -H 'Content-Type: application/json' -d '{}' -o /tmp/p2.json
 chk "...and doesn't run twice on the same CV" "$(has /tmp/p2.json '"already":true')"
+chk "the design words are written from a real line" "$(has /tmp/p1.json 'Portfolio up £1.4m')"
+chk "...and thrown away if they add a figure" "$(hasnt /tmp/p1.json '77 things')"
+job /api/enhance '{"kind":"values","index":1,"note":"I paid for a courier myself when our order went wrong"}' /tmp/e7.json
+chk "a missing value can be filled in later" "$(has /tmp/e7.json 'paid for a courier myself')"
+curl -s -c $J -b $J "$B/api/live" -o /tmp/live.html
+chk "Live CV opens with their values in it" "$(has /tmp/live.html 'rang a client before the price went up')"
+curl -s -c $J -b $J "$B/api/edit-view?design=s-plain" -o /tmp/ev.html
+chk "a Stand out design opens to edit" "$(has /tmp/ev.html 'data-design="s-plain"')"
+curl -s -c $J -b $J -X POST $B/api/draft/page-edit -H 'Content-Type: application/json' -d '{"k":"w_plain","was":"I grew the accounts we already had.","value":"I grew the clients we already had."}' -o /tmp/ev2.json
+chk "...and a design's own words can be changed" "$(has /tmp/ev2.json 'grew the clients we already had')"
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=docx&design=commercial-sales" -o /tmp/out.docx
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=pdf&design=bold-header-block" -o /tmp/out.pdf
 curl -s -c $J -b $J "$B/api/download?confirmed=1&type=ats-pdf&design=vertical-timeline" -o /tmp/out_ats.pdf

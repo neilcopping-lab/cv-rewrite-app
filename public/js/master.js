@@ -6,7 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var cv = null, loaded = false, step = 1;
   var saveTimer = null, saving = false, again = false, dirty = false;
-  var DESIGNS = { fresh: [], word: [], designer: [] }, kind = "word", writeUp = true, voice = true;
+  var DESIGNS = { fresh: [], word: [], designer: [], standout: [] }, STANDARDS = null, VALUE_PICKS = [], kind = "word", writeUp = true, voice = true;
   var BANNED = [], BEHAVIOURS = [];
   // The three journeys (lib/journeys.js), the one they picked, and the health check.
   var CFG = { journeys: [], guide: {} }, J = null, HEALTH = null;
@@ -158,6 +158,7 @@
         var t = new Date(j.updatedAt);
         status("Saved " + t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
         if (j.health) { HEALTH = j.health; renderHealthAll(); }
+        if (j.standards) { STANDARDS = j.standards; renderStandards(); }
       })
       .catch(function (e) { dirty = true; status("Not saved", true); say(e.message + " We'll try again when you next type.", false); })
       .then(function () { saving = false; if (again) { again = false; save(); } });
@@ -568,7 +569,37 @@
       blank: function () { return { qualification: "", institution: "", dates: "", grade: "" }; },
       fields: [["qualification", "Qualification or course", "text", "e.g. Level 3 Diploma in Hospitality"], ["institution", "Where", "text", "e.g. Oaklands College"], ["dates", "When", "text", "e.g. 2024 to 2026"], ["grade", "Grade", "text", "Optional"]],
     },
+    values: {
+      label: function (r) { return r.value || "Something you stand for"; },
+      blank: function () { return { value: "", why: "" }; },
+      fields: [["value", "What you stand for", "text", "e.g. Honest"], ["why", "A time you did it", "lines", "What happened, and what did you do?"]],
+    },
+    quotes: {
+      label: function (r) { return r.name || "What someone said"; },
+      blank: function () { return { quote: "", name: "", role: "" }; },
+      fields: [["quote", "Their words, exactly as they said them", "lines", "Paste a reference, a thank-you or a LinkedIn recommendation"], ["name", "Who said it", "text", "Their name"], ["role", "Who they are to you", "text", "e.g. My manager at The Corner Café"]],
+    },
+    moments: {
+      label: function (r) { return r.what || "A turning point"; },
+      blank: function () { return { when: "", what: "" }; },
+      fields: [["what", "What happened, in a few words", "text", "e.g. Got my first paper round"], ["when", "When, if you like", "text", "e.g. Age 13"]],
+    },
   };
+  var MAX_ITEMS = { values: 8, quotes: 3, moments: 6 };
+  function renderValuePicks() {
+    var box = $("value-picks"); box.textContent = "";
+    VALUE_PICKS.forEach(function (v) {
+      var on = cv.values.some(function (x) { return x.value === v.value; });
+      var b = el("button", { type: "button", class: "chip", "aria-pressed": String(on), text: v.value });
+      b.addEventListener("click", function () {
+        if (cv.values.some(function (x) { return x.value === v.value; })) { cv.values = cv.values.filter(function (x) { return x.value !== v.value || String(x.why || "").trim(); }); renderList("values"); }
+        else if (cv.values.length >= MAX_ITEMS.values) { toast("Eight is plenty. Take one off to swap it."); return; }
+        else { cv.values.push({ value: v.value, why: "" }); renderList("values", cv.values.length - 1); var t = $("values-" + (cv.values.length - 1) + "-why"); if (t) { t.placeholder = v.idea; t.focus(); } }
+        renderValuePicks(); changed();
+      });
+      box.appendChild(b);
+    });
+  }
 
   function writeUpJob(row, i, btn, out) {
     var base = btn.innerHTML;
@@ -640,7 +671,7 @@
             var j = b.textContent === "↑" ? i - 1 : i + 1;
             var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
           }
-          renderList(name); changed();
+          renderList(name); if (name === "values") renderValuePicks(); changed();
         });
       });
       box.appendChild(item);
@@ -656,6 +687,7 @@
   document.querySelectorAll("[data-add]").forEach(function (b) {
     b.addEventListener("click", function () {
       var name = b.getAttribute("data-add");
+      if (MAX_ITEMS[name] && cv[name].length >= MAX_ITEMS[name]) { toast("That's plenty. Take one off to swap it."); return; }
       cv[name].push(LISTS[name].blank());
       renderList(name, cv[name].length - 1);
       changed();
@@ -682,10 +714,32 @@
   // ---- designs ---------------------------------------------------------------------
   var DOTS = { "f-sunrise": "linear-gradient(120deg,#FF8A1F,#F25C54)", "f-green": "#1F6B45", "f-bold": "#17191C", "f-sky": "#2B7BE4" };
   var isFresh = function (id) { return DESIGNS.fresh.some(function (d) { return d.id === id; }); };
-  var allDesigns = function () { return DESIGNS.fresh.concat(DESIGNS.word, DESIGNS.designer); };
+  var isStandout = function (id) { return DESIGNS.standout.some(function (d) { return d.id === id; }); };
+  var allDesigns = function () { return DESIGNS.fresh.concat(DESIGNS.word, DESIGNS.designer, DESIGNS.standout); };
+  // The Stand out looks are built from headlines and tasks as well as your lines.
+  // Written once from the saved CV, and again if the jobs have changed since.
+  var storyFor = null, storyBusy = false;
+  var linesNow = function () { return JSON.stringify(cv.experience.map(function (r) { return [r.title, r.responsibilities, r.achievements]; })); };
+  function designWords() {
+    if (!isStandout(cv.design) || !writeUp || storyBusy || storyFor === linesNow()) return;
+    if (!cv.experience.some(function (r) { return lineCount(r.responsibilities) + lineCount(r.achievements) > 0; })) return;
+    if (storyFor === null && cv.story && (cv.story.wins || []).length) { storyFor = linesNow(); return; }
+    storyBusy = true; var was = linesNow(); $("stand-msg").textContent = "Writing the headlines for this look from your own lines. About half a minute.";
+    flush().then(function () { return postJSON("/api/master/write", { task: "design" }); }).then(function (j) {
+      storyFor = was; if (j.story) { cv.story = j.story; queueSave(); resetConfirm(); } $("stand-msg").textContent = j.story ? "Done. Have a read through, as with the rest of your CV." : ""; queuePreview(true);
+    }).catch(function () { storyFor = was; $("stand-msg").textContent = "We've used your own lines as they are."; }).then(function () { storyBusy = false; });
+  }
+  function renderStandards() {
+    var box = $("std-list"); if (!STANDARDS) { $("std-box").classList.add("hidden"); return; }
+    $("std-box").classList.remove("hidden"); box.textContent = "";
+    STANDARDS.forEach(function (s) {
+      var b = s.ok ? null : el("button", { type: "button", class: "linkbtn", text: "Take me there" }); if (b) b.addEventListener("click", function () { go(stepOf(s.step)); });
+      box.appendChild(el("div", { class: "hs " + (s.ok ? "green" : "amber") }, [el("span", { class: "hs-dot", "aria-hidden": "true" }), el("div", { class: "hs-body" }, [el("strong", { text: s.title }), el("span", { class: "hs-rag", text: s.ok ? " Yes" : " Not yet" }), el("p", { text: s.text })].concat(s.ok ? [] : s.fix.map(function (f) { return el("p", { class: "small", text: f }); })).concat([el("div", { class: "hs-acts" }, [b])]))]));
+    });
+  }
   function pick(id) {
     cv.design = id; queueSave();
-    renderDesigns(); queuePreview(true);
+    renderDesigns(); queuePreview(true); designWords();
   }
   function renderDesigns() {
     var id = cv.design;
@@ -694,6 +748,12 @@
       var c = el("button", { type: "button", class: "fcard" + (d.id === id ? " sel" : ""), title: d.description }, [el("img", { src: "/img/thumbs/" + d.id + ".png", alt: "", loading: "lazy" }), el("span", { text: d.name })]);
       c.addEventListener("click", function () { pick(d.id); });
       fg.appendChild(c);
+    });
+    var sg = $("stand-grid"); sg.textContent = "";
+    DESIGNS.standout.forEach(function (d) {
+      var c = el("button", { type: "button", class: "fcard" + (d.id === id ? " sel" : ""), title: d.description }, [el("img", { src: "/img/thumbs/" + d.id + ".png?v=20261217", alt: "", loading: "lazy" }), el("span", { text: d.name })]);
+      c.addEventListener("click", function () { pick(d.id); });
+      sg.appendChild(c);
     });
     var pd = $("pv-designs"); pd.textContent = "";
     DESIGNS.fresh.forEach(function (d) {
@@ -744,14 +804,14 @@
   }
   function renderPreview() {
     var id = cv.design, note = $("pv-note");
-    if (!isFresh(id)) {
+    if (!isFresh(id) && !isStandout(id)) {
       $("pv-scale").classList.add("hidden");
       var img = $("pv-thumb"); img.src = "/img/thumbs/" + id + ".png"; img.classList.remove("hidden");
       note.textContent = "This design can't be shown live, so here's an example. Pick one of the four looks above to see your own CV.";
       return;
     }
     $("pv-thumb").classList.add("hidden"); $("pv-scale").classList.remove("hidden");
-    note.textContent = "This is exactly how your PDF will look.";
+    note.textContent = isStandout(id) ? "This is your CV in this look. The PDF splits it into pages." : "This is exactly how your PDF will look.";
     if (pvBusy) { pvAgain = true; return; }
     pvBusy = true;
     fetch("/api/master/preview", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cv: cv, design: id }) })
@@ -1965,7 +2025,7 @@
     .then(function (j) {
       if (!j) return;
       cv = j.cv;
-      ["experience", "skills", "education", "behaviours"].forEach(function (n) { if (!Array.isArray(cv[n])) cv[n] = []; });
+      ["experience", "skills", "education", "behaviours", "values", "quotes", "moments"].forEach(function (n) { if (!Array.isArray(cv[n])) cv[n] = []; });
       // Every section opens with a blank entry ready to fill in.
       ["experience", "skills", "education"].forEach(function (n) { if (!cv[n].length) cv[n].push(LISTS[n].blank()); });
       BANNED = j.banned || []; BEHAVIOURS = j.behaviours || []; writeUp = j.writeUp !== false; voice = j.voice !== false;
@@ -1973,7 +2033,7 @@
       if (!cv.behaviourProof || typeof cv.behaviourProof !== "object") cv.behaviourProof = {};
       // Older entries kept their points as arrays; the boxes edit them as lines.
       cv.experience.forEach(function (r) { ["responsibilities", "achievements"].forEach(function (k) { if (Array.isArray(r[k])) r[k] = r[k].join("\n"); }); });
-      DESIGNS.fresh = j.freshTemplates || []; DESIGNS.word = j.designs || []; DESIGNS.designer = j.designerTemplates || [];
+      DESIGNS.fresh = j.freshTemplates || []; DESIGNS.word = j.designs || []; DESIGNS.designer = j.designerTemplates || []; DESIGNS.standout = j.standoutTemplates || []; STANDARDS = j.standards || null; VALUE_PICKS = j.valuePicks || [];
       if (!allDesigns().some(function (d) { return d.id === cv.design; })) cv.design = (DESIGNS.fresh[0] || {}).id || "modern-minimal";
       if (!voice) document.querySelectorAll(".voice-only").forEach(function (x) { x.classList.add("hidden"); });
       if (!writeUp) { $("write-stmt").classList.add("hidden"); document.querySelector(".ai-note").classList.add("hidden"); }
@@ -1990,7 +2050,11 @@
       renderStyles();
       renderQuestion(); checkStatement();
       renderBehaviours(BEHAVIOURS);
-      ["experience", "skills", "education"].forEach(function (n) { renderList(n); });
+      ["experience", "skills", "education", "values", "quotes", "moments"].forEach(function (n) { renderList(n); });
+      renderValuePicks(); renderStandards();
+      [["quotesOk", "quotesOk"], ["usePhoto", "usePhoto"]].forEach(function (x) { var c = $(x[0]); c.checked = cv[x[1]] === true; c.addEventListener("change", function () { cv[x[1]] = c.checked; changed(); }); });
+      if (cv.values.length) $("x-values").open = true; if (cv.quotes.length) $("x-quotes").open = true; if (cv.moments.length) $("x-moments").open = true;
+      if (isStandout(cv.design)) $("x-standout").open = true;
       renderDesigns();
       STEPS.forEach(function (s) { wasDone[s.key] = s.done(); });
       $("loading").classList.add("hidden");

@@ -16,4 +16,4 @@ const doc = new Document({ sections: [{ children: [
   P("Interests", true), P("Restoring a 1978 Vespa. Coaching under-11s football. Long distance trail running."),
 ] }] });
 Packer.toBuffer(doc).then((b) => { fs.writeFileSync("/tmp/jordan_cv.docx", b); });
-fs.writeFileSync("/tmp/advert.txt", "Senior Account Manager - Manchester\nWe are hiring a Senior Account Manager to own enterprise client relationships.\nRequirements: 5+ years managing enterprise client relationships. Working knowledge of Salesforce. Experience designing onboarding journeys. Fluent French for liaison with our Paris office.\n");
+fs.writeFileSync("/tmp/advert.txt", "Senior Account Manager - Manchester\nWe are hiring a Senior Account Manager to own enterprise client relationships.\nRequirements: 5+ years managing enterprise client relationships. Working knowledge of Salesforce. Experience designing onboarding journeys. Fluent French for liaison with our Paris office.\nOur values: Say it early, Own it.\n");
