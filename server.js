@@ -10,6 +10,7 @@ const brand = require("./lib/brand");
 const extract = require("./lib/extractText");
 const { transcribe, transcribeWords } = require("./lib/transcribe");
 const gapEngine = require("./lib/gapEngine");
+const theJob = require("./lib/theJob");
 const cvGenerator = require("./lib/cvGenerator");
 const cvWriter = require("./lib/cvWriter");
 const careerRecord = require("./lib/careerRecord");
@@ -298,8 +299,10 @@ const crypto = require("crypto");
 const jobs = new Map(); // jobId -> { status:'running'|'done'|'error', payload?, error?, ts }
 
 function pruneJobs() {
-  const cutoff = Date.now() - 15 * 60 * 1000; // 15 min
-  for (const [id, j] of jobs) if (j.ts < cutoff) jobs.delete(id);
+  // Finished work is kept 15 minutes. Work still running is left alone for an
+  // hour: dropping it made the page start a long CV all over again.
+  const t = Date.now();
+  for (const [id, j] of jobs) if (j.ts < t - (j.status === "running" ? 60 : 15) * 60 * 1000) jobs.delete(id);
 }
 
 // Start `worker` (an async fn that mutates st and returns the JSON payload).
@@ -338,7 +341,7 @@ app.get("/api/job/:id", (req, res) => {
 
 // Build the CV (Word + PDF) and email them as attachments, so the person also
 // receives their CV by email. Fire-and-forget from the download route.
-async function emailCvFiles(userEmail, cv, design, photo) {
+async function emailCvFiles(userEmail, cv, design, photo, jobTitle) {
   if (!email.hasKey()) return;
   const nameSafe = (cv.header?.name || "cv").replace(/[^\w]+/g, "_");
   const attachments = [];
@@ -357,7 +360,7 @@ async function emailCvFiles(userEmail, cv, design, photo) {
     }
   } catch (_) { /* still send the note even if a file fails */ }
   return email.sendConfirmation({
-    to: userEmail, name: cv.header?.name, role: cv.header?.targetRole,
+    to: userEmail, name: cv.header?.name, role: jobTitle,
     designName: design.name, attachments
   });
 }
@@ -671,7 +674,7 @@ app.post("/api/feedback", (req, res) => {
   const entry = db.addFeedback({
     stars, comment: req.body.comment,
     email: currentEmail(req) || st.softEmail || null,
-    role: st.cv?.header?.targetRole || null,
+    role: theJob.of(st).title || null,
     context: req.body.context || "post-download"
   });
   email.sendFeedbackNotice(entry).catch(() => {});
@@ -791,28 +794,35 @@ const { fitVerdict } = require("./lib/fit");
 
 // Save this job to the person's job hunt, so the CV and advert carry into
 // Interview Prep. Signed-in people only; quietly skipped if it can't be done.
+const NO_TITLE = "A job I'm applying for";
 async function saveJobCard(req, st) {
   if (!req.user || !req.sb || !st.advertText) return;
   try {
     let cvText = "";
     try { cvText = masterCv.toText(st.cv) || ""; } catch (_) {}
-    const role = (st.cv && st.cv.header && st.cv.header.targetRole && !/\[[A-Z_ ]+\]/.test(st.cv.header.targetRole)) ? st.cv.header.targetRole : "";
+    const job = theJob.of(st), mine = String((st.cv && st.cv.header && st.cv.header.targetRole) || "").trim();
     const row = { advert: String(st.advertText).slice(0, 30000), cv_text: cvText.slice(0, 40000), updated_at: new Date().toISOString() };
-    if (role) row.title = role.slice(0, 200);
     if (st.fit) { row.fit = st.fit.level; row.fit_note = st.fit.note.slice(0, 2000); }
+    // A card keeps the title and company the person gave it. We only fill in
+    // blanks, and put right the ones we used to name after their own job.
+    const named = (card) => ({
+      ...row,
+      ...(job.title && (!card.title || card.title === NO_TITLE || card.title === mine) ? { title: job.title } : {}),
+      ...(job.company && !card.company ? { company: job.company } : {}),
+    });
     if (st.jobId) {
-      const { data } = await req.sb.from("job_hunt").update(row).eq("id", st.jobId).eq("user_id", req.user.id).select("id").maybeSingle();
-      if (data) return;
+      const { data: card } = await req.sb.from("job_hunt").select("id,title,company").eq("id", st.jobId).eq("user_id", req.user.id).maybeSingle();
+      if (card) { await req.sb.from("job_hunt").update(named(card)).eq("id", card.id).eq("user_id", req.user.id); return; }
     }
     // Same advert already in their job hunt? Update that card rather than
     // adding another (27 Nov 2026: seven copies of one job appeared).
-    const { data: same } = await req.sb.from("job_hunt").select("id").eq("user_id", req.user.id).eq("advert", row.advert).order("updated_at", { ascending: false }).limit(1);
+    const { data: same } = await req.sb.from("job_hunt").select("id,title,company").eq("user_id", req.user.id).eq("advert", row.advert).order("updated_at", { ascending: false }).limit(1);
     if (same && same[0]) {
       st.jobId = same[0].id;
-      await req.sb.from("job_hunt").update(row).eq("id", st.jobId).eq("user_id", req.user.id);
+      await req.sb.from("job_hunt").update(named(same[0])).eq("id", st.jobId).eq("user_id", req.user.id);
       return;
     }
-    const { data } = await req.sb.from("job_hunt").insert({ ...row, title: row.title || "A job I'm applying for", user_id: req.user.id }).select("id").single();
+    const { data } = await req.sb.from("job_hunt").insert({ ...row, title: job.title || NO_TITLE, ...(job.company ? { company: job.company } : {}), user_id: req.user.id }).select("id").single();
     if (data) st.jobId = data.id;
   } catch (e) { console.error("[jobhunt] save:", e.message); }
 }
@@ -1293,17 +1303,9 @@ async function recordConfirmation(req, kind, version) {
 const { sourceKey: docKey } = require("./accounts/documents");
 async function keepCopy(req, res, kind, buf, fileName, made) {
   if (!accountsOn() || !req.user || typeof req.saveDocument !== "function") return;
-  // The job title: from the CV if it's settled, otherwise from the advert.
+  // Named after the job they're applying for, not the job they've got.
   const st = S(req);
-  const real = (v) => { const t = String(v || "").trim(); return !t || /\[[A-Z_ ]+\]/.test(t) ? "" : t; };
-  const fromAdvert = (txt) => {
-    const t = String(txt || "");
-    const labelled = t.match(/^\s*(?:job\s*title|role|position)\s*[:\-]\s*(.{3,60})$/im);
-    if (labelled) return labelled[1].trim();
-    const m = t.match(/\b(?:seeking|hiring|for)\s+(?:an?\s+)?([A-Z][A-Za-z/ ]{3,40}?)(?:\s+to\b|[.,\n])/);
-    return m ? m[1].trim() : "";
-  };
-  const role = real(made && made.header && made.header.targetRole) || real(st.cv && st.cv.header && st.cv.header.targetRole) || real(fromAdvert(st.advertText));
+  const job = theJob.of(st), role = job.title ? job.title + (job.company ? ` at ${job.company}` : "") : "";
   const r = await req.saveDocument({
     kind,
     title: (kind === "cv" ? "CV" : "Cover letter") + (role ? ` for ${role}` : ""),
@@ -1426,7 +1428,7 @@ app.post("/api/live-link", async (req, res) => {
       if (!st.cv) return res.status(400).json({ error: "Write your CV first." });
       was = await stillThere(req, st);
       cv = baseCv(st); rev = linkRev(st);
-      title = String((st.cv.header || {}).targetRole || "").trim() || "A CV from CV Rewrite";
+      title = theJob.of(st).title || "A CV from CV Rewrite";
       await recordConfirmation(req, "cv");
     }
     const row = await livelink.put(req, { was, cv: sanitizeForOutput(cv), source: m ? "master" : "cv", title, rev, phone: b.phone === true, photo: b.photo === true });
@@ -1752,8 +1754,8 @@ app.get("/api/download", async (req, res) => {
       st.paidVersion = st.cvVersion;
       // On first paid download: email the CV (Word + PDF attached) + notify.
       const d0 = resolveDesign(req.query.design || st.designId || designs[0].id);
-      emailCvFiles(userEmail, cleanCv, d0, st.photo).catch(() => {});
-      email.sendInternalNotice({ email: userEmail, role: cleanCv.header?.targetRole, designId: d0.id }).catch(() => {});
+      emailCvFiles(userEmail, cleanCv, d0, st.photo, theJob.of(st).title).catch(() => {});
+      email.sendInternalNotice({ email: userEmail, role: theJob.of(st).title, designId: d0.id }).catch(() => {});
     }
 
     const reqId = req.query.design || st.designId || designs[0].id;
@@ -1821,7 +1823,7 @@ app.get("/api/download", async (req, res) => {
 // advert so the letter is built from the candidate's real reasons.
 app.get("/api/cover-letter/questions", (req, res) => {
   const st = S(req);
-  res.json({ questions: coverLetter.buildQuestions({ advertText: st.advertText, cv: st.cv }) });
+  res.json({ questions: coverLetter.buildQuestions({ job: theJob.of(st) }) });
 });
 
 app.post("/api/cover-letter", async (req, res) => {
@@ -1850,7 +1852,7 @@ app.post("/api/cover-letter", async (req, res) => {
     st.coverAnswers = answers;
     const cleanCv = sanitizeForOutput(st.cv);
     const letter = await coverLetter.generate({
-      cv: cleanCv, advertText: st.advertText, writingStyle: st.writingStyle, styleSample: st.styleSample, answers
+      cv: cleanCv, job: theJob.of(st), advertText: st.advertText, writingStyle: st.writingStyle, styleSample: st.styleSample, answers
     });
     st.coverLetter = letter;
     st.coverLetterVersion = st.cvVersion;
@@ -1863,7 +1865,7 @@ app.post("/api/cover-letter", async (req, res) => {
         const nameSafe = (cleanCv.header?.name || "cover").replace(/[^\w]+/g, "_");
         const attachments = [{ filename: `${nameSafe}_CoverLetter.docx`, content: docx.toString("base64") }];
         if (libreAvailable()) attachments.push({ filename: `${nameSafe}_CoverLetter.pdf`, content: (await docxToPdf(docx)).toString("base64") });
-        email.sendConfirmation({ to: userEmail, name: cleanCv.header?.name, role: cleanCv.header?.targetRole, designName: "Cover letter", attachments }).catch(() => {});
+        email.sendConfirmation({ to: userEmail, name: cleanCv.header?.name, role: theJob.of(st).title, designName: "Cover letter", attachments }).catch(() => {});
       } catch (_) {}
     }
     res.json({ ok: true, coverLetter: letter, balance: db.credits(userEmail) });
@@ -1911,7 +1913,7 @@ app.post("/api/soft-email", async (req, res) => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return res.status(400).json({ error: "Please enter a valid email." });
     st.softEmail = em;
     try { await auth.requestLink(em); } catch (_) {}   // emails a sign-in link for later download
-    try { email.sendInternalNotice({ email: em, role: st.cv?.header?.targetRole, designId: "lead-soft-email" }); } catch (_) {}
+    try { email.sendInternalNotice({ email: em, role: theJob.of(st).title, designId: "lead-soft-email" }); } catch (_) {}
     res.json({ ok: true, sent: email.hasKey() });
   } catch (e) {
     res.status(500).json({ error: e.message });

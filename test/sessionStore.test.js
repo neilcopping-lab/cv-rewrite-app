@@ -56,3 +56,14 @@ test("destroy removes the file, and odd session ids can't escape the folder", as
   assert.equal(fs.readdirSync(dir).length, 0);
   await api(s).destroy("neverExisted01"); // no error
 });
+
+test("two saves at once: the newer one always wins, so a finished CV is never wiped", async () => {
+  const store = new FileSessionStore({ dir: tmpDir(), sweepEveryMs: 0 }), s = api(store);
+  for (let i = 0; i < 60; i++) {
+    const old = sess(60000); old.cv.cv = null; old.pad = "x".repeat(400000); // big and slow
+    const done = sess(60000);
+    await Promise.all([s.set("race_session_1", old), s.set("race_session_1", done)]);
+    assert.ok((await s.get("race_session_1")).cv.cv, "round " + i);
+  }
+  assert.equal(store._saving.size, 0);
+});

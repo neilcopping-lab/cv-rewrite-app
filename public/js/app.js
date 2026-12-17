@@ -77,12 +77,12 @@ function startProgress(hostId, estimate, messages) {
   host.innerHTML =
     '<div class="progress"><div class="bar"><i></i></div>' +
     '<div class="meta"><span class="msg"></span><span class="secs">0s</span></div>' +
-    '<div class="eta">' + (hostId === "prog1" ? "Usually about a minute" : "Usually 3 to 5 minutes, because we read every line of your CV") + ' - you can keep this tab open.</div></div>';
+    '<div class="eta">' + (hostId === "prog1" ? "Usually about a minute" : "Usually 3 to 5 minutes, because we read every line of your CV. A long one can take more") + '. You can keep this tab open.</div></div>';
   const fill = host.querySelector(".bar > i");
   const secsEl = host.querySelector(".secs");
   const msgEl = host.querySelector(".msg");
   const t0 = Date.now();
-  let mi = 0;
+  let mi = 0, slow = false;
   msgEl.textContent = messages[0] || "Working";
   // Dad jokes, if they'd like some, while the CV itself is being written.
   const jokes = (hostId === "prog2" || hostId === "prog3") && typeof window !== "undefined" && window.DadJokes ? window.DadJokes.start(host) : null;
@@ -94,7 +94,8 @@ function startProgress(hostId, estimate, messages) {
     if (jokes) jokes.tick(pct.toFixed(1));
     const step = estimate / messages.length;
     if (sec > (mi + 1) * step && mi < messages.length - 1) msgEl.textContent = messages[++mi];
-    if (sec > estimate * 1.3) msgEl.textContent = "Almost there, thanks for your patience";
+    if (sec > estimate * 1.3) msgEl.textContent = sec < 330 ? "Almost there, thanks for your patience" : "Still writing. There's a lot on your CV, so it takes longer";
+    if (sec > 330 && !slow && hostId !== "prog1") { slow = true; host.querySelector(".eta").textContent = "It's still going and nothing's lost. You can leave this page and come back later: your CV will be here when it's done."; }
   }, 300);
   return {
     done() { clearInterval(timer); if (jokes) jokes.done(); fill.style.width = "100%"; msgEl.textContent = "Done"; setTimeout(() => { host.innerHTML = ""; }, 600); },
@@ -139,7 +140,9 @@ async function runJob(url, body, _retried) {
   let blips = 0;
   while (true) {
     await new Promise((r) => setTimeout(r, 2000));
-    if (Date.now() - startedAt > 9 * 60 * 1000) throw new Error("This is taking longer than expected - please try again.");
+    // Nobody is sent back to the start while we're still writing (Neil's
+    // twelve-job CV was finished, and the page had already given up on it).
+    if (Date.now() - startedAt > 25 * 60 * 1000) throw new Error("This one's taking us far too long. Don't start again. Refresh this page in ten minutes: if your CV's done, it'll be here waiting for you.");
     let s;
     try {
       const r = await fetch("/api/job/" + start.jobId, { cache: "no-store" });
