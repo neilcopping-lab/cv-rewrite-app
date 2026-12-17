@@ -77,3 +77,9 @@ test("the town is a town: not England, a county, a street or shouting", () => {
   assert.equal(t("Watford", "Hertfordshire", "", "WD17 1AA"), "Watford"); assert.equal(t("", "", "ENGLAND", "SG12 0TJ"), "SG12"); assert.equal(t("", "Hertfordshire", "", ""), "Hertfordshire"); assert.equal(t("", "", "", ""), ""); assert.equal(t("", "St Albans", "", ""), "St Albans");
 });
 test("accents and pound signs in adverts come out right", () => { assert.equal(J.strip("Caf&eacute; &pound;12 &ndash; &Eacute;clairs &amp; tea"), "Café £12 - Éclairs & tea"); });
+test("care worker apprenticeships means care work, not every advert with the word apprenticeship in it", () => {
+  const w = J.asksFor("care worker apprenticeships"), is = (t, c) => J.isIt(w, t, c);
+  assert.equal(is("Level 2 Care Worker", "Adult care worker (level 2)"), 2); assert.ok(is("Care Assistant Apprentice", "Adult care worker (level 2)")); assert.ok(is("Support Worker", "Lead practitioner in adult care (level 4)"));
+  for (const [t, c] of [["Chef Apprenticeship", "Production chef (level 2)"], ["Business Admin Apprentice", "Business administrator (level 3)"], ["Warehouse Worker", "Supply chain warehouse operative (level 2)"], ["Customer Service Assistant", "Retailer (level 2)"], ["Nursery Apprentice", "Early years practitioner (level 2)"]]) assert.equal(is(t, c), 0, t);
+  assert.equal(J.isIt(J.asksFor("apprenticeships"), "Anything", ""), 1);
+});

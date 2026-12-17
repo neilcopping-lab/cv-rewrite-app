@@ -200,7 +200,10 @@ if (require.main === module && accountsOn()) require("./lib/biasTest").start({ a
 require("./lib/options/routes").mount(app, { accountsOn });
 app.get(["/options", "/options/"], (req, res) => res.redirect(302, "/options.html"));
 // Builds the career data in the background the first time, once the Skills England key is set.
-if (require.main === module) require("./lib/options/careerData").ensure();
+if (require.main === module) {
+  const careers = require("./lib/options/careerData"), ready = () => { const d = careers.load(); if (d) require("./lib/options/match").warm(d.occupations).catch(() => {}); };
+  careers.ensure(); setTimeout(ready, 4000).unref(); setInterval(ready, 600e3).unref(); // only does anything when the data is new
+}
 // The Loudspeaker goes out by itself on the last Friday of each month (see lib/loudspeaker.js).
 if (require.main === module) require("./lib/loudspeaker").start();
 
@@ -1420,7 +1423,7 @@ app.get("/api/job-finder", async (req, res) => {
   res.json({ on: true, testing: !findjobs.on(), demo: findjobs.demo(), signedIn, boards, aiOff: aiLevel.levelOf(req) === "off", cv: cv ? { from: cv.from, at: cv.at, town: String(cv.town).split(",")[0].replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i, "").trim().slice(0, 60) } : null });
 });
 const findMatch = (req, s, cv) => new Promise((ok, no) => { const next = s.jobs.filter((j) => !j.rows && !j.tried).slice(0, findjobs.BATCH); next.forEach((j) => (j.tried = true)); masterShield(req, [cv.text], () => findjobs.match(next, cv.text).then(ok, no)); });
-const findOut = (s, id) => ({ ok: true, id, total: s.jobs.length, left: s.jobs.filter((j) => !j.tried).length, quiet: s.quiet, from: s.from, jobs: [...s.jobs].sort((a, b) => (b.order == null ? -1 : b.order) - (a.order == null ? -1 : a.order)).map(findjobs.show) });
+const findOut = (s, id) => ({ ok: true, id, total: s.jobs.length, left: s.jobs.filter((j) => !j.tried).length, quiet: s.quiet, from: s.from, jobs: [...s.jobs].sort((a, b) => ((b.spot || 2) - (a.spot || 2)) || (b.order == null ? -1 : b.order) - (a.order == null ? -1 : a.order)).map(findjobs.show) });
 app.post("/api/job-finder/search", findNeed, async (req, res) => {
   let q; try { q = findjobs.ask(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!findRoom(req.user.id)) return res.status(429).json({ error: "That's a lot of searching for one hour. Have a break, then come back to it." });

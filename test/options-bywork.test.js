@@ -1,0 +1,33 @@
+// Beyond the Obvious: their own work comes first (17 Dec 2026). Made-up jobs, worded
+// the way the real standards are: finance and therapy are full of "client" and "service".
+const test = require("node:test"), assert = require("node:assert");
+const { rankByWork } = require("../lib/options/match"), field = require("../lib/options/field"), { PEOPLE } = require("../lib/options/tryout");
+const wordy = "Build relationships with clients and customers. Communicate with the team. Listen to individuals and support them. Explain options and give advice. Lead and manage service quality. Solve problems and report data. Wellbeing, equality, inclusion and trust. Train colleagues. Plan, coordinate and organise events. ";
+const job = (code, title, route, level, jobTitles, own) => ({ code, title, route, level, jobTitles, overview: own, summary: own, keywords: [], duties: [own, wordy], skills: [own, ...wordy.split(". ")], knowledge: [own, wordy], behaviours: ["Professional"], products: [], onet: null });
+const FIN = "Legal, finance and accounting", HOS = "Catering and hospitality", BUS = "Business and administration", HEA = "Health and science";
+const JOBS = [
+  ...["Retail Banking", "Investment Banking", "Workplace Pensions", "Operations"].map((x, i) => job("F" + i, `Financial services professional - ${x}`, FIN, 4, ["Relationship manager"], `${x} products and financial regulation for clients.`)),
+  ...["Arts therapist", "Occupational therapist", "Psychological wellbeing practitioner"].map((x, i) => job("H" + i, x, HEA, 5, [x], "Assess patients and plan therapy for mental health.")),
+  ...["Conference and Events", "Kitchen Manager", "Multi-functional"].map((x, i) => job("C" + i, `Hospitality manager - ${x}`, HOS, 4, ["Hotel manager", "Restaurant manager"], "Run a hotel, restaurant or bar: menus, bookings and guests.")),
+  job("C9", "Chef de partie", HOS, 3, ["Chef"], "Run a section in a kitchen and cook dishes."), job("C8", "Hospitality supervisor", HOS, 3, ["Bar supervisor"], "Supervise a bar or restaurant shift."),
+  job("B1", "Recruiter", BUS, 3, ["Recruitment consultant", "Resourcer"], "Find candidates for vacancies, write job adverts and interview."), job("B2", "Business administrator", BUS, 3, ["Administrator"], "Keep records and run an office."),
+  job("E1", "Learning and skills teacher", "Education and early years", 5, ["Lecturer", "Trainer"], "Teach learners in a college or training provider."), job("S1", "Retailer", "Sales, marketing and procurement", 2, ["Sales assistant"], "Serve customers in a shop and work the till."),
+  job("D1", "Software developer", "Digital", 4, ["Web developer"], "Write code in Python and JavaScript."), job("T1", "HGV driver", "Transport and logistics", 2, ["LGV driver"], "Drive a lorry and deliver loads."),
+];
+const go = (p, o) => rankByWork(JOBS, p, o).options, bare = (o) => o.title.split(" - ")[0];
+test("hospitality and recruitment people get hospitality and recruitment, not finance or therapy", () => {
+  const r = go(PEOPLE.cruiseToResourcer), top = r.slice(0, 3).map(bare);
+  assert.ok(top.includes("Hospitality manager") || top.includes("Hospitality supervisor"), top.join()); assert.ok(top.includes("Recruiter"), top.join());
+  assert.ok(!r.slice(0, 5).some((o) => /Financ|therap|Psycholog/.test(o.title)), r.map((o) => o.title).join("; "));
+});
+test("one job in several flavours is shown once", () => { const t = go(PEOPLE.cruiseToResourcer).map(bare); assert.equal(new Set(t).size, t.length); });
+test("each person's own trade comes first", () => {
+  for (const [who, want] of [["chef", "Chef de partie"], ["shopReturner", "Retailer"], ["developer", "Software developer"], ["warehouseDriver", "HGV driver"]]) assert.equal(go(PEOPLE[who])[0].title, want, who);
+});
+test("the reason given is true: it quotes words that are on the CV", () => {
+  for (const p of Object.values(PEOPLE)) for (const o of go(p)) for (const r of o.reasons) { const m = r.match(/You mention (.*)\.$/) || r.match(/you mention "(.*)"\.$/); if (m) for (const w of m[1].split(/, | and /)) assert.ok(p.personText.toLowerCase().replace(/[^a-z0-9]+/g, " ").includes(w.toLowerCase()), `${w} isn't on the CV`); }
+});
+test("the latest job counts for more, and 'taught myself' isn't teaching", () => {
+  assert.equal(field.areas("I taught myself video editing").by["Education and early years"].raw, 0);
+});
+test("no CV at all still gets options", () => { assert.ok(go({ personText: "", traits: [], values: {}, qualification: "gcse" }).length >= 1); });
