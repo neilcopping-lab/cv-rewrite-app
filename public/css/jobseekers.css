@@ -5,11 +5,11 @@
 .js *{box-sizing:border-box}.js [hidden]{display:none!important}.js h1,.js h2,.js h3{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.08;margin:0}
 .js a{color:var(--berry)}.js :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .js .skip{position:absolute;left:-9999px}.js .skip:focus{left:8px;top:8px;background:#fff;padding:12px;z-index:9}
-.js-top{background:var(--pink);padding:calc(14px + env(safe-area-inset-top)) 20px 0}.js-in{max-width:720px;margin:0 auto}
+.js-top{background:var(--pink);padding:calc(14px + env(safe-area-inset-top)) 0 0}.js-in{max-width:1160px;margin:0 auto;padding:0 clamp(18px,4vw,51px);box-sizing:border-box}
 .js-bar{display:flex;justify-content:space-between;align-items:center;gap:12px}.js-bar img{height:30px;width:auto;display:block}.js-bar a{color:var(--ink);font-weight:700;text-underline-offset:4px;padding:10px 0}
-.js-hello{padding:38px 0 40px}.js-hello h1{font-size:clamp(38px,10vw,60px);max-width:11em}.js-hello p{font-size:19px;margin:14px 0 0;max-width:30em}
-.js-main{max-width:760px;padding:26px 20px calc(48px + env(safe-area-inset-bottom))}
-.js .btn{display:inline-block;background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:999px;padding:13px 24px;font:700 17px/1.2 "DM Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}.js .btn:hover{background:#4A1A30;border-color:#4A1A30}.js .btn.line{background:none;color:var(--ink)}.js .btn.line:hover{background:#fff}.js .btn[disabled]{opacity:.6;cursor:default}
+.js-hello{padding:38px 0 40px}.js-hello h1{font-size:clamp(40px,5.6vw,68px);line-height:1.03;max-width:13em}.js-hello p{font-size:clamp(18px,1.6vw,20px);margin:18px 0 0;max-width:30em}
+.js-main{padding-top:32px;padding-bottom:calc(48px + env(safe-area-inset-bottom))}.js-main>*{max-width:760px}
+.js .btn{display:inline-block;background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:999px;min-height:48px;padding:12px 24px;font:700 16px/1.25 "DM Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}.js .btn:hover{background:#4A1A30;border-color:#4A1A30}.js .btn.line{background:none;color:var(--ink)}.js .btn.line:hover{background:#fff}.js .btn[disabled]{opacity:.6;cursor:default}
 .js .link{background:none;border:0;padding:8px 0;font:inherit;font-weight:700;color:var(--berry);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .js-hello .btn{margin-top:24px}
 /* what you can do: a list to read down, not a wall of boxes */
@@ -27,3 +27,11 @@
 .fj-acts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px}.fj-acts .btn{padding:11px 20px;font-size:16px}.fj-src{font-size:15px;color:var(--soft);margin:12px 0 0}
 @media(max-width:480px){.fj-row{grid-template-columns:1fr}.fj-job{padding:18px 16px}.js-get{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.js *{animation:none!important;transition:none!important}}
+/* in a browser: the same strip, menu and footer as comquat-talent.com. Opened from its icon, the app has its own bar instead. */
+.js{--on:var(--ink)}.js .cp-strip{background:var(--ink);text-align:center;font:500 14px/1.3 "DM Sans",system-ui,sans-serif;padding:9px 14px}.js .cp-strip :is(a,b){color:#fff;text-decoration:none}.js .cp-strip b{text-decoration:underline;text-underline-offset:3px}
+.js .cqh{background:var(--pink);border:0}.js .cqh-in{max-width:1160px;padding:12px clamp(18px,4vw,51px)}.js .cqh-brand img{height:30px}.js .cqh-menu>a{color:var(--ink)}.js .cqh-menu>a:hover{background:rgba(255,255,255,.25)}.js .cqh-menu>a.cqh-signin,.js .cqh-soon{background:var(--ink);color:#fff}.js .cqh-burger{border-color:transparent}.js .cqh-burger span{background:var(--ink)}
+@media (max-width:1200px){.js .cqh-menu{background:#fff;border:0}.js .cqh-menu>a:hover{background:#FFE1EB}}
+.js .cqf{background:var(--ink);color:#fff;padding:26px 0;font:400 15px/1.55 "DM Sans",system-ui,sans-serif}.js .cqf-in{max-width:1160px;margin:0 auto;padding:0 clamp(18px,4vw,51px);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 28px}.js .cqf a{color:#fff}.js .cqf nav{display:flex;flex-wrap:wrap;gap:8px 20px}.js .cqf nav a{text-decoration:none}.js .cqf nav a:hover{text-decoration:underline}
+@media not all and (display-mode:standalone){.js-bar:not(.only){display:none}.js-top{padding-top:0}.js-hello{padding:30px 0 44px}}
+@media (display-mode:standalone){.js :is(.cqh,.cp-strip){display:none}}
+.js{min-height:100vh}.js .cqf{position:sticky;top:100vh}@media(max-width:640px){.js .cqh-in{padding:10px clamp(18px,4vw,51px)}}

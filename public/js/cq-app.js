@@ -10,7 +10,7 @@
   var evt = null;
   if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
 
-  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=3"; d.head.appendChild(l); }
+  function css() { if (d.getElementById("cqa-css")) return; var l = d.createElement("link"); l.id = "cqa-css"; l.rel = "stylesheet"; l.href = "/css/cq-app.css?v=4"; d.head.appendChild(l); }
   if (inApp) { d.documentElement.classList.add("cq-inapp"); css(); }
   function each(sel, f) { Array.prototype.forEach.call(d.querySelectorAll(sel), f); }
   // The buttons only show when there's something they can do.
@@ -48,6 +48,7 @@
   function go() {
     buttons();
     if (inApp) {
+      each(".cqh-brand", function (b) { b.href = "/jobseekers.html"; }); // the logo goes to the app's own home, not out to the website
       var was = null; try { was = sessionStorage.getItem("cq-find"); } catch (_) {}
       if (was !== null) bar(was === "1");
       else fetch("/api/job-finder", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) { try { sessionStorage.setItem("cq-find", j.on ? "1" : "0"); } catch (_) {} bar(!!j.on); }).catch(function () { bar(false); });
