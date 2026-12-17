@@ -75,3 +75,9 @@ test("the opening of a CV says what someone is, but not what they'd like to be",
   assert.deepEqual(c("A lively and focused recruitment consultant. I know my market."), ["recruitment consultant"]);
   assert.deepEqual(c("Looking for a role as a recruitment consultant."), []);
 });
+test("a plain heading is filled in from that job's own lines, but people they placed aren't jobs they've done", () => {
+  const c = (h, b) => field.closeness(JOBS, `Sam Example\nExperience\n${h}\n2017 - 2026\n• ${b}\nShop Assistant, Example Shoes\n2012 - 2017\n• Sold shoes`).rows[JOBS.findIndex((o) => o.code === "B1")].titles;
+  assert.deepEqual(c("Senior Consultant, Acme", "Coached four senior recruitment consultants"), ["recruitment consultant"]);
+  assert.deepEqual(c("Hotel Manager, Acme", "Used a recruitment consultant to fill jobs"), []);
+  assert.equal(field.areaOf({ title: "Early years teacher (EYTS)", route: "Education and early years" }), "Early years"); assert.equal(field.areaFor("Education and early years"), "Education and early years");
+});
