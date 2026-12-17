@@ -60,3 +60,12 @@ test("the number on the report is the number on the list", () => {
   for (const p of Object.values(PEOPLE)) for (const o of go(p)) { const one = rankByWork(JOBS, p, { only: o.code }).options; assert.equal(one.length, 1); assert.equal(one[0].code, o.code); assert.equal(one[0].fit, o.fit); }
   const js = require("fs").readFileSync(require("path").join(__dirname, "../public/js/options.js"), "utf8"); assert.doesNotMatch(js, /match\.percent/, "only one percentage anywhere");
 });
+test("what they call themselves counts, an advert pasted into the CV doesn't, and buying isn't marketing", () => {
+  const cv = `Sam Example\nSenior Recruitment Consultant\nKey skills\nFull job description\nReady to lead our bank?\nYou will run investment products and financial regulation for clients at our bank, with banking and mortgages every day.\nAcme Staffing\nSenior Consultant March 2016 - present\n• Filled vacancies, wrote job adverts and interviewed candidates\nBrand and marketing manager, Example Ltd\n2012 - 2016\n• Ran marketing campaigns\nHotel Manager, The Example Arms\n2002 - 2012\n• Ran a hotel, restaurant and bar`;
+  const own = field.ownWords(cv); assert.doesNotMatch(own, /mortgages|lead our bank|Full job/); assert.match(own, /Key skills[\s\S]*Acme Staffing\nSenior Consultant/);
+  assert.equal(field.ownWords("Wrote the job description\nfor every role"), "Wrote the job description\nfor every role");
+  const r = go({ personText: cv, traits: [], values: {}, qualification: "hnd" }), by = (x) => r.find((o) => bare(o) === x);
+  assert.ok(by("Recruiter") && by("Recruiter").reasons.join().includes("recruitment consultant"), r.map((o) => o.title).join("; "));
+  assert.ok(by("Hospitality manager")); assert.ok(!r.some((o) => /something new/.test(o.levelNote) && /Hosp/.test(o.title)), "ten years in hotels isn't something new");
+  const S = "Sales, marketing and procurement"; assert.equal(field.areaOf({ title: "Assistant buyer and assistant merchandiser", route: S }), "Buying"); assert.equal(field.areaOf({ title: "Advanced butcher", route: S }), "Food trades"); assert.equal(field.areaOf({ title: "Marketing manager", route: S }), S);
+});
