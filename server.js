@@ -1381,8 +1381,22 @@ require("./lib/applyLink").mount(app, { accountsOn, loadMaster, masterCv, saniti
 // ─── Job Finder (lib/findjobs.js) ───────────────────────────────────────────
 // Signed-in people only, because the match is against the CV in their account.
 const findjobs = require("./lib/findjobs");
+// Hidden from everyone until FIND_JOBS is on, except in a browser that has opened the private link.
+const findOn = (req) => findjobs.on() || !!(req.session && req.session.tryJobs && findjobs.boards().length);
+app.get("/job-finder/try/:key", (req, res) => {
+  if (!findjobs.tryKey(req.params.key)) return res.redirect(302, "/job-finder.html");
+  req.session.tryJobs = true; req.session.save(() => res.redirect(302, "/job-finder.html"));
+});
+// Are the boards answering? Only public adverts come back, and only to the private link.
+app.get("/job-finder/check/:key", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!findjobs.tryKey(req.params.key)) return res.status(404).json({ error: "Not found" });
+  if (!findRoom("check")) return res.status(429).json({ error: "Too many checks this hour." });
+  try { const { jobs, quiet } = await findjobs.gather(findjobs.ask({ titles: req.query.titles, town: req.query.town, miles: req.query.miles, apprenticeships: true })); res.json({ boards: findjobs.boards().map((b) => b.name), quiet, total: jobs.length, jobs: jobs.slice(0, 12).map(findjobs.show) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
 const findNeed = (req, res, next) => {
-  if (!findjobs.on()) return res.status(404).json({ error: "Job Finder isn't open yet." });
+  if (!findOn(req)) return res.status(404).json({ error: "Job Finder isn't open yet." });
   if (!accountsOn() || !req.user || !req.sb) return res.status(401).json({ error: "Sign in to your free Comquat account, so we can match jobs to your CV.", signIn: "/account/?next=" + encodeURIComponent("/job-finder.html") });
   next();
 };
@@ -1399,11 +1413,11 @@ const findRuns = new Map(); // how many searches each person has run this hour
 const findRoom = (id) => { const t = Date.now(), list = (findRuns.get(id) || []).filter((x) => t - x < 3600e3); if (findRuns.size > 5000) findRuns.clear(); findRuns.set(id, [...list, t]); return list.length < 15; };
 app.get("/api/job-finder", async (req, res) => {
   res.set("Cache-Control", "no-store");
-  if (!findjobs.on()) return res.json({ on: false });
+  if (!findOn(req)) return res.json({ on: false });
   const signedIn = !!(accountsOn() && req.user && req.sb);
   const cv = signedIn ? await cvToMatch(req).catch(() => null) : null;
   const boards = findjobs.demo() ? ["Reed", "Adzuna", "Find an apprenticeship"] : findjobs.boards().map((b) => b.name);
-  res.json({ on: true, demo: findjobs.demo(), signedIn, boards, aiOff: aiLevel.levelOf(req) === "off", cv: cv ? { from: cv.from, at: cv.at, town: String(cv.town).split(",")[0].replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i, "").trim().slice(0, 60) } : null });
+  res.json({ on: true, testing: !findjobs.on(), demo: findjobs.demo(), signedIn, boards, aiOff: aiLevel.levelOf(req) === "off", cv: cv ? { from: cv.from, at: cv.at, town: String(cv.town).split(",")[0].replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i, "").trim().slice(0, 60) } : null });
 });
 const findMatch = (req, s, cv) => new Promise((ok, no) => { const next = s.jobs.filter((j) => !j.rows && !j.tried).slice(0, findjobs.BATCH); next.forEach((j) => (j.tried = true)); masterShield(req, [cv.text], () => findjobs.match(next, cv.text).then(ok, no)); });
 const findOut = (s, id) => ({ ok: true, id, total: s.jobs.length, left: s.jobs.filter((j) => !j.tried).length, quiet: s.quiet, from: s.from, jobs: [...s.jobs].sort((a, b) => (b.order == null ? -1 : b.order) - (a.order == null ? -1 : a.order)).map(findjobs.show) });

@@ -48,3 +48,21 @@ test("the app: its own name, colour and icons, all there; nothing personal kept 
   for (const f of ["public/app.html", "public/index.html", "accounts/public/me.html", "public/jobseekers.html", "public/job-finder.html"]) { const h = read(f); assert.match(h, /manifest-jobseekers/); assert.match(h, /cq-app\.js/); assert.equal((h.match(/theme-color/g) || []).length, 1, f); }
   assert.doesNotMatch(read("public/example-live-cv.html"), /manifest-jobseekers/, "an employer opening a Live CV isn't asked to install it");
 });
+test("real apprenticeships: version 2, every page, the right town and pay in words, no contact names", async () => {
+  process.env.APPRENTICESHIPS_API_KEY = "ak"; const was = global.fetch, seen = [];
+  const v = (n, o = {}) => ({ title: `Chef apprentice ${n}`, description: "Cook with us", closingDate: "2099-01-01T00:00:00Z", postedDate: "2026-12-01T00:00:00Z", wage: { wageType: "ApprenticeshipMinimum" }, hoursPerWeek: 37, expectedDuration: "18 months", addresses: [{ addressLine1: "1 High St", addressLine3: "Hitchin", postcode: "SG5 1AA" }], employerName: "Test Kitchen", employerContactName: "Private Person", employerContactEmail: "private@example.com", course: { title: "Production chef (level 2)", route: "Catering and hospitality" }, vacancyUrl: "https://www.findapprenticeship.service.gov.uk/x" + n, vacancyReference: "VAC100" + n, ...o });
+  global.fetch = async (u, o = {}) => { u = String(u); seen.push([u, o.headers]); const j = (d) => ({ ok: true, json: async () => d });
+    if (/postcodes/.test(u)) return j({ result: [{ latitude: 51.94, longitude: -0.28 }] });
+    if (/PageNumber=1/.test(u)) return j({ totalPages: 2, vacancies: [v(1), v(2, { closingDate: "2020-01-01T00:00:00Z" }), v(3, { title: "Bricklayer", description: "Walls", course: { title: "Bricklayer", route: "Construction" } })] });
+    if (/PageNumber=2/.test(u)) return j({ totalPages: 2, vacancies: [v(4, { employerName: "Other Kitchen", wage: { wageType: "Custom", wageAmount: 21000, wageUnit: "Annually" }, isNationalVacancy: true, addresses: [] })] });
+    return j(v(1, { fullDescription: "<p>Prep veg</p>", skills: ["Team working"], qualifications: [{ weighting: "Desired", qualificationType: "GCSE", subject: "English", grade: "4" }] })); };
+  try {
+    const { jobs, quiet } = await J.gather(J.ask({ titles: "Chef, Head chef", town: "Hitchin" }));
+    assert.deepEqual(quiet, []); assert.deepEqual(jobs.map((x) => x.town).sort(), ["Anywhere in England", "Hitchin"]); assert.deepEqual(jobs.map((x) => x.pay).sort(), ["National Minimum Wage for apprentices", "£21,000 a year"]);
+    assert.equal(seen.filter(([u]) => /PageNumber/.test(u)).length, 2, "two titles, one look"); assert.ok(seen.filter(([u]) => /apprenticeships/.test(u)).every(([, h]) => h["X-Version"] === "2"));
+    const t = await J.BOARDS.apprenticeships.full(jobs[0]); assert.match(t, /Prep veg/); assert.match(t, /GCSE English 4 \(Desired\)/); assert.doesNotMatch(JSON.stringify(jobs) + t, /Private|private@/);
+  } finally { global.fetch = was; }
+});
+test("the private link: the link itself isn't in the code, and a wrong one does nothing", () => {
+  assert.equal(J.tryKey("x".repeat(24)), false); assert.equal(J.tryKey(undefined), false); assert.equal(J.tryKey(""), false);
+});

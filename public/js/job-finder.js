@@ -25,6 +25,7 @@
         : '<h2 class="js-h">' + r.total + (r.total === 1 ? " job" : " jobs") + ", closest to your CV first</h2>" + (got ? '<p class="fj-say">AI has read each advert next to ' + esc(r.from) + ". It can make mistakes, so read the advert yourself before you decide. You don't need everything on the list. If most of it sounds like you, have a go.</p>" : SET.aiOff ? '<p class="fj-say">Your AI setting is Off, so we haven\'t read these against your CV. <a href="/account/me.html#ai">Change it in My account</a></p>' : !SET.cv ? '<p class="fj-warn">We need a CV to compare these with. <a href="/app.html">Write one for a job</a> or <a href="/cv-builder.html">build your master CV</a>, then search again.</p>' : '<p class="fj-say">We couldn\'t read these against your CV just now. Try again in a few minutes.</p>'));
     $("list").innerHTML = r.jobs.map(card).join("");
     $("after").innerHTML = r.left && got ? '<button type="button" class="btn line" id="more">Read the next ' + Math.min(16, r.left) + "</button>" : "";
+    if (r.jobs.some(function (j) { return j.apprenticeship; })) $("after").innerHTML += '<p class="fj-src">Apprenticeship adverts are from Find an apprenticeship, © Crown copyright, used under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>.</p>';
     if ($("more")) $("more").onclick = function () { var b = this; b.disabled = true; b.textContent = "Reading the adverts..."; call("/api/job-finder/more", { id: r.id }).then(function (x) { return job(x.jobId); }).then(draw).catch(function (e) { b.disabled = false; b.textContent = "Try that again"; bad(e); }); };
   }
   function bad(e) { $("say").innerHTML = '<p class="fj-warn">' + esc(e.message) + "</p>"; }
@@ -56,6 +57,7 @@
     if (!$("town").value && r.cv && r.cv.town) $("town").value = r.cv.town;
     $("uses").textContent = r.cv ? "We'll use " + r.cv.from + ". The job boards only get the job title, the place and your filters. Nothing about you." : "You haven't got a CV saved yet, so we can show you jobs but not compare them.";
     if (r.demo) { var p = document.createElement("p"); p.className = "fj-warn"; p.innerHTML = "<b>Example jobs only.</b> These are made up, so you can see how it works."; $("form").before(p); }
+    if (r.testing) { var t = document.createElement("p"); t.className = "fj-warn"; t.innerHTML = "<b>You're trying this out.</b> Nobody else can see it yet. The jobs are real."; $("form").before(t); }
     $("form").hidden = false;
     if (!$("titles").value) call("/api/account/me").then(function (m) { var roles = ((m.profileExtras || {}).roles || []).slice(0, 3); if (roles.length && !$("titles").value) $("titles").value = roles.join(", "); }).catch(function () {});
   }).catch(bad);
