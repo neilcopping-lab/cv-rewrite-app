@@ -107,3 +107,9 @@ html body.lk.lk.lk main #profile-card.lv a.lv-go.lv-ink{background:var(--lv-ink)
 #profile-card.lv .lv-oth p{margin:0;font-size:17px}
 #profile-card.lv .lv-ai{margin-top:18px;opacity:.85}
 @media (max-width:780px){#profile-card.lv .lv-cards-reg li{grid-column:span 6}}
+/* My CV (19 Dec 2026) */
+#profile-card.lv .lv-acts-ink{align-items:center}
+#profile-card.lv .lv-file{cursor:pointer;position:relative}
+#profile-card.lv .lv-file:focus-within{outline:3px solid #FF7A00;outline-offset:3px}
+html body.lk.lk.lk main #profile-card.lv a.lv-link{color:var(--lv-go)!important;font-weight:700;text-decoration:underline!important;text-underline-offset:3px}
+html body.lk.lk.lk main #profile-card.lv label.lv-go.lv-file{background:var(--lv-ink)!important;color:#fff!important;padding:13px 24px!important;font:700 17px/1.3 LiveS,"DM Sans",sans-serif!important;min-height:48px;display:inline-flex!important;align-items:center;margin:0!important;text-transform:none!important;letter-spacing:0!important;border-radius:0!important}

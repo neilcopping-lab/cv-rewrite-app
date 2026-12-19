@@ -1627,6 +1627,12 @@ app.post("/api/registration/write", async (req, res) => {
       const out = await run([answer], () => masterWriter.followUp({ question: q.q, answer, journey: "", context: "This is a registration interview with a recruitment service." }));
       return res.json({ ok: true, ...out });
     }
+    if (b.task === "fromDocs") {
+      const state = (await loadReg(req)) || registration.normalise({});
+      const sources = await profileSources(req);
+      const out = await run([...sources.map((x) => x.text), registration.storyText(state)], () => registration.fromDocs(state, sources));
+      return res.json({ ok: true, profile: out, used: sources.map((x) => x.label) });
+    }
     if (b.task === "draft") {
       const state = await loadReg(req);
       if (!state) return res.status(400).json({ error: "Answer a few of the questions first, then we can write your profile." });
@@ -1641,6 +1647,90 @@ app.post("/api/registration/write", async (req, res) => {
   }
 });
 app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
+
+// "My CV" on My profile (Neil, 19 Dec 2026): their current CV, with Update and
+// Remove. Never shown on the profile itself; it's read to build the profile.
+// Kept in their own private folder: the file, its text, and when it was added.
+const MYCV_EXT = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+const myCvPath = (req, x) => `${req.user.id}/my-cv.${x}`;
+async function myCvMeta(req) {
+  const { data } = await req.sb.storage.from(REG_BUCKET).download(myCvPath(req, "json"));
+  if (!data) return null;
+  try { return JSON.parse(await data.text()); } catch (_) { return null; }
+}
+async function myCvText(req) {
+  const { data } = await req.sb.storage.from(REG_BUCKET).download(myCvPath(req, "txt"));
+  return data ? (await data.text()).slice(0, 30000) : "";
+}
+app.get("/api/my-cv", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  const m = await myCvMeta(req).catch(() => null);
+  res.set("Cache-Control", "no-store");
+  res.json(m ? { has: true, fileName: m.fileName, addedAt: m.addedAt } : { has: false });
+});
+app.post("/api/my-cv", (req, res, next) => (needAccount(req, res) ? next() : null), upload.single("cv"), async (req, res) => {
+  const f = req.file;
+  const drop = () => { if (f) try { fs.unlinkSync(f.path); } catch (_) {} };
+  try {
+    if (!f) return res.status(400).json({ error: "Please choose your CV file." });
+    const ext = /\.pdf$/i.test(f.originalname) ? "pdf" : /\.docx$/i.test(f.originalname) ? "docx" : "";
+    if (!ext) { drop(); return res.status(400).json({ error: "Please use a Word (.docx) or PDF file." }); }
+    const text = String(await extract.fromFile(f.path, f.mimetype, f.originalname) || "").trim();
+    if (text.split(/\s+/).length < 50) { drop(); return res.status(400).json({ error: "We couldn't read enough words from that file. If it's a scanned PDF, try the Word version instead." }); }
+    const bucket = req.sb.storage.from(REG_BUCKET), buf = fs.readFileSync(f.path); drop();
+    await bucket.remove([myCvPath(req, "pdf"), myCvPath(req, "docx"), myCvPath(req, "txt"), myCvPath(req, "json")]).catch(() => {});
+    const meta = { fileName: String(f.originalname || `my-cv.${ext}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120), ext, addedAt: new Date().toISOString() };
+    for (const [path, body, type] of [[myCvPath(req, ext), buf, MYCV_EXT[ext]], [myCvPath(req, "txt"), Buffer.from(text.slice(0, 60000)), "text/plain"], [myCvPath(req, "json"), Buffer.from(JSON.stringify(meta)), "text/plain"]]) {
+      const { error } = await bucket.upload(path, body, { contentType: type, upsert: true });
+      if (error) throw new Error(error.message);
+    }
+    res.json({ ok: true, has: true, fileName: meta.fileName, addedAt: meta.addedAt, message: "Your CV is saved. Only you can see it." });
+  } catch (e) { drop(); console.error("[my-cv] upload:", e.message); res.status(500).json({ error: "We couldn't save your CV just now. Please try again." }); }
+});
+app.get("/api/my-cv/file", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  const m = await myCvMeta(req).catch(() => null);
+  if (!m || !MYCV_EXT[m.ext]) return res.status(404).end();
+  const { data } = await req.sb.storage.from(REG_BUCKET).download(myCvPath(req, m.ext));
+  if (!data) return res.status(404).end();
+  res.set({ "Cache-Control": "private, no-store", "Content-Type": MYCV_EXT[m.ext], "Content-Disposition": `attachment; filename="${m.fileName}"` });
+  res.send(Buffer.from(await data.arrayBuffer()));
+});
+app.post("/api/my-cv/delete", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  const { error } = await req.sb.storage.from(REG_BUCKET).remove(["pdf", "docx", "txt", "json"].map((x) => myCvPath(req, x)));
+  if (error) { console.error("[my-cv] delete:", error.message); return res.status(500).json({ error: "We couldn't remove it just now. Please try again." }); }
+  res.json({ ok: true, has: false, message: "Your CV is removed." });
+});
+
+// Everything in their account that can build a profile, labelled and dated.
+const accountDocs = require("./accounts/documents");
+async function profileSources(req) {
+  const out = [];
+  const meta = await myCvMeta(req).catch(() => null);
+  if (meta) out.push({ label: "The CV they uploaded as their current CV", date: meta.addedAt, text: await myCvText(req).catch(() => "") });
+  const m = await loadMaster(req).catch(() => null);
+  if (m && masterCv.hasContent(m.cv)) out.push({ label: "Their CV Builder CV", date: m.updatedAt, text: masterCv.toText(m.cv) });
+  const docs = await accountDocs.list(req).catch(() => []);
+  for (const d of docs.filter((x) => x.kind === "profile").slice(0, 2)) {
+    const row = await accountDocs.getOne(req, d.id).catch(() => null);
+    const v = row && await accountDocs.viewOf(req, row).catch(() => null);
+    if (v) out.push({ label: `A profile their recruiter wrote with them${d.job_title ? ` for ${d.job_title}` : ""}`, date: d.created_at, text: [v.headline, ...v.sections.map((s) => [s.heading, ...s.paras, ...s.items].join("\n"))].filter(Boolean).join("\n\n") });
+  }
+  // The two newest CVs saved from CV Rewrite.
+  for (const d of docs.filter((x) => x.kind === "cv").slice(0, 2)) {
+    const row = await accountDocs.getOne(req, d.id).catch(() => null);
+    if (!row) continue;
+    const ext = /pdf/.test(d.mime_type) ? ".pdf" : /word/.test(d.mime_type) ? ".docx" : ".txt";
+    const tmp = path.join(__dirname, "tmp", `doc-${crypto.randomBytes(8).toString("hex")}${ext}`);
+    try {
+      fs.writeFileSync(tmp, await accountDocs.fileOf(req, row));
+      const text = await extract.fromFile(tmp, d.mime_type, d.file_name);
+      if (text) out.push({ label: `A CV they saved from CV Rewrite${d.job_title ? ` for ${d.job_title}` : ""}`, date: d.created_at, text });
+    } catch (_) { /* skip a file we can't read */ } finally { try { fs.unlinkSync(tmp); } catch (_) {} }
+  }
+  return out;
+}
 
 app.post("/api/master", async (req, res) => {
   if (!needAccount(req, res)) return;

@@ -77,6 +77,7 @@
   function renderReg(r) {
     r = r || {}; var body = $("reg-body"); body.textContent = "";
     var go = $("reg-go"), st = $("reg-status");
+    if (r.profile || r.started) { show("reg-build-row", true); show("reg-build-note", true); }
     if (!r.profile) {
       go.textContent = r.started ? "Carry on with my registration interview" : "Start my registration interview";
       go.href = "/registration.html"; st.textContent = r.started ? "Started, not finished yet." : "";
@@ -103,6 +104,35 @@
     }
     if (p.byAi) body.appendChild(el("p", "small lv-ai", "Written with AI from your own answers. AI can make mistakes, so please check we haven't told a lie on any of your documents."));
   }
+
+  // ---- 1c. My CV: their current CV, with Update and Remove ----------------------
+  function cvState(j) {
+    var has = j && j.has;
+    $("mycv-status").textContent = has ? "Your current CV: " + j.fileName + ", added " + niceDate(j.addedAt) + "." : "No CV added yet.";
+    $("mycv-pick-text").textContent = has ? "Update with a newer version" : "Add my current CV";
+    show("mycv-dl", !!has); show("mycv-del", !!has);
+    if (has) { show("reg-build-row", true); show("reg-build-note", true); }
+  }
+  getJson("/api/my-cv").then(cvState);
+  $("mycv-file").addEventListener("change", function () {
+    var f = this.files && this.files[0]; this.value = "";
+    if (!f) return;
+    if (!/\.(pdf|docx)$/i.test(f.name)) { $("mycv-status").textContent = "Please use a Word (.docx) or PDF file."; return; }
+    var fd = new FormData(); fd.append("cv", f, f.name);
+    $("mycv-status").textContent = "Reading and saving your CV\u2026";
+    fetch("/api/my-cv", { method: "POST", credentials: "same-origin", body: fd })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "We couldn't save your CV just now."); return j; }); })
+      .then(function (j) { cvState(j); $("mycv-status").textContent += " Now press Build my profile from my documents to use it."; })
+      .catch(function (e) { $("mycv-status").textContent = e.message; });
+  });
+  $("mycv-del").addEventListener("click", function () {
+    var b = this;
+    if (b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Yes, remove my CV"; return; }
+    b.removeAttribute("data-sure"); b.textContent = "Remove it";
+    fetch("/api/my-cv/delete", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) { cvState({ has: false }); $("mycv-status").textContent = j.message || "Your CV is removed."; });
+  });
 
   // ---- 2. The video highlights reel ------------------------------------------
   // A clip can be on this device (CqReel), in the account (only if they pressed
@@ -268,7 +298,10 @@
   document.addEventListener("cq:docs", function (e) {
     var profiles = (e.detail || []).filter(function (d) { return d.kind === "profile" && /pdf/.test(d.mime_type || ""); })
       .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
-    show("lv-recruiter", profiles.length > 0);
+    // The recruiter's profile itself stays in My documents (Neil, 19 Dec 2026):
+    // it feeds "Build my profile from my documents" instead of showing here.
+    show("lv-recruiter", false);
+    show("reg-build-row", true); show("reg-build-note", true);
     pick.textContent = "";
     pick.classList.toggle("hidden", profiles.length < 2);
     if (!profiles.length) return;

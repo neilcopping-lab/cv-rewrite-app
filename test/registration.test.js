@@ -64,3 +64,22 @@ test("on camera, four answers follow the video creator's rules and become the re
   for (const q of reg.QUESTIONS.filter((x) => x.video && x.video.clip)) assert.ok(q.video.putIn && q.video.leaveOut && /seconds/.test(q.video.time));
   assert.ok(reg.QUESTIONS.filter((q) => q.kind === "practical").every((q) => !q.video), "pay, hours and the rest are never asked on camera");
 });
+
+test("building from documents: newest first, nothing invented, pay never taken from a document", async () => {
+  const sources = [
+    { label: "Old CV", date: "2025-01-01", text: "Commis chef at the Red Lion. Salary £24,000. ".repeat(10) },
+    { label: "Current CV", date: "2026-12-19", text: "Sous chef at the Swan since 2024. Runs the pass on 180 cover nights and trains two new starters. ".repeat(4) },
+  ];
+  const t = reg.sourcesText(sources);
+  assert.ok(t.indexOf("Current CV") < t.indexOf("Old CV"), "newest first");
+  const real = ai.askJSON;
+  ai.askJSON = async () => ({ headline: "Sous chef who trains new starters", about: "I'm a sous chef at the Swan and I run the pass.",
+    strengths: [{ skill: "Running the pass", proof: "I run the pass on 180 cover nights." }, { skill: "Speed", proof: "I plate 400 covers a night." }],
+    proud: "I trained two new starters.", people: "", values: [], bring: "I keep the kitchen calm.", learn: [] });
+  try {
+    const p = await reg.fromDocs(reg.normalise({ answers: { pay: "£30,000" } }), sources);
+    assert.equal(p.strengths.length, 1, "400 isn't in any document");
+    assert.equal(p.lookingFor.pay, "£30,000", "pay from what they typed only");
+    assert.equal(p.fromDocs, true);
+  } finally { ai.askJSON = real; }
+});
