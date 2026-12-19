@@ -4,8 +4,9 @@
 //   1. The CV in their account, shown the way an employer meets it on a Live
 //      CV (/api/profile-view, built by lib/profileLive.js). Nothing new is written.
 //   2. Their video highlights reel: four short clips made in the guided
-//      recorder (/intro-video.html). The clips live in this browser only
-//      (public/js/reel-store.js) and never come to us.
+//      recorder (/intro-video.html). Clips live in this browser
+//      (public/js/reel-store.js) and only come to us if they press Save to my
+//      account on one (accounts/clips.js).
 //   3. Any profile a recruiter wrote with them and they signed off (as before).
 // Everything goes on the page as text, never as HTML.
 (function () {
@@ -27,6 +28,7 @@
     { id: "close", title: "The close, your values", time: "15 to 20 seconds" },
   ];
   var me = { name: "", reelKey: "" };
+  var getJson = function (u) { return fetch(u, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
 
   // ---- 1. The CV, the Live CV way ---------------------------------------------
   function renderCv(v) {
@@ -72,32 +74,45 @@
   }
 
   // ---- 2. The video highlights reel ------------------------------------------
-  var clips = {}, urls = [], order = [], playing = -1;
+  // A clip can be on this device (CqReel), in the account (only if they pressed
+  // Save to my account), or both. The reel shows whichever there is, this
+  // device's copy first.
+  var clips = {}, acct = {}, urls = [], order = [], playing = -1, busy = {};
   function freeUrls() { urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (_) {} }); urls = []; }
   function urlFor(blob) { var u = URL.createObjectURL(blob); urls.push(u); return u; }
   function ext(mime) { return /mp4/.test(mime || "") ? "mp4" : "webm"; }
+  function blobOf(id) { return clips[id] ? clips[id].blob : acct[id] && acct[id].blob; }
+  function newer(a, b) { return new Date(a || 0).getTime() > new Date(b || 0).getTime() + 5000; }
 
   function renderReel() {
     freeUrls();
     var box = $("reel-slots"); box.textContent = "";
     order = [];
     REEL.forEach(function (p, i) {
-      var c = clips[p.id], li = el("li", "lv-slot" + (c ? " has" : ""));
+      var c = clips[p.id], a = acct[p.id], blob = blobOf(p.id), li = el("li", "lv-slot" + (blob ? " has" : ""));
       li.appendChild(el("span", "lv-n", String(i + 1)));
       li.appendChild(el("b", null, p.title));
-      if (c) {
+      if (blob) {
         order.push(p.id);
-        var u = urlFor(c.blob);
+        var u = urlFor(blob);
         var vid = el("video"); vid.controls = true; vid.setAttribute("playsinline", ""); vid.preload = "metadata"; vid.src = u + "#t=0.1";
         vid.setAttribute("aria-label", "Clip " + (i + 1) + ": " + p.title);
         li.insertBefore(vid, li.firstChild);
-        li.appendChild(el("small", null, (c.dur ? mmss(c.dur) + ". " : "") + "Saved " + niceDate(c.savedAt)));
+        var where = c && a ? "On this device and in your account" : a ? "In your account" : "On this device only";
+        li.appendChild(el("small", null, (c && c.dur ? mmss(c.dur) + ". " : "") + where + "."));
         var acts = el("p", "lv-slot-acts");
         var again = el("a", null, "Record again"); again.href = "/intro-video.html?part=" + encodeURIComponent(p.id);
-        var save = el("a", null, "Save a copy"); save.href = u; save.setAttribute("download", "my-intro-clip-" + (i + 1) + "-" + p.id + "." + ext(c.mime));
+        var save = el("a", null, "Save a copy"); save.href = u; save.setAttribute("download", "my-intro-clip-" + (i + 1) + "-" + p.id + "." + ext(blob.type));
+        acts.appendChild(again); acts.appendChild(save);
+        if (c && (!a || newer(c.savedAt, a.savedAt))) {
+          var up = el("button", "lv-del lv-up", busy[p.id] ? "Saving\u2026" : a ? "Update my account copy" : "Save to my account"); up.type = "button";
+          up.disabled = !!busy[p.id];
+          up.addEventListener("click", function () { saveToAccount(p.id); });
+          acts.appendChild(up);
+        }
         var del = el("button", "lv-del", "Delete"); del.type = "button";
         del.addEventListener("click", function () { askDelete(li, p); });
-        acts.appendChild(again); acts.appendChild(save); acts.appendChild(del);
+        acts.appendChild(del);
         li.appendChild(acts);
       } else {
         li.appendChild(el("small", null, p.time));
@@ -108,29 +123,46 @@
     });
     show("reel-play", order.length > 0);
     $("reel-record").textContent = order.length === REEL.length ? "Re-record a clip, step by step" : order.length ? "Record the rest, step by step" : "Record my clips, step by step";
-    $("reel-record").href = "/intro-video.html" + (order.length && order.length < REEL.length ? "?part=" + encodeURIComponent(REEL.filter(function (p) { return !clips[p.id]; })[0].id) : "");
+    $("reel-record").href = "/intro-video.html" + (order.length && order.length < REEL.length ? "?part=" + encodeURIComponent(REEL.filter(function (p) { return !blobOf(p.id); })[0].id) : "");
     if (playing >= 0 && !order.length) stopReel();
   }
-  // Deleting asks once, on the card itself.
+
+  // Save to my account: only when they press it, one clip at a time.
+  function saveToAccount(id) {
+    var c = clips[id]; if (!c || busy[id]) return;
+    busy[id] = true; renderReel();
+    fetch("/api/account/clips/" + encodeURIComponent(id), { method: "POST", credentials: "same-origin", headers: { "Content-Type": (c.blob.type || "video/webm").split(";")[0] }, body: c.blob })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "We couldn't save that clip just now. Please try again."); return j; }); })
+      .then(function (j) { acct[id] = { blob: null, savedAt: new Date().toISOString() }; $("reel-msg").textContent = j.message || "Saved to your account."; })
+      .catch(function (e) { $("reel-msg").textContent = e.message; })
+      .then(function () { busy[id] = false; renderReel(); });
+  }
+  // Deleting asks once, on the card itself, and takes the clip off this device and the account.
   function askDelete(li, p) {
     if (li.querySelector(".lv-sure")) return;
+    var both = clips[p.id] && acct[p.id];
     var q = el("p", "lv-sure");
-    q.appendChild(document.createTextNode("Delete this clip from this device? "));
+    q.appendChild(document.createTextNode(both ? "Delete this clip from this device and your account? " : acct[p.id] ? "Delete this clip from your account? " : "Delete this clip from this device? "));
     var yes = el("button", "lv-del", "Yes, delete it"), no = el("button", "lv-del", "Keep it");
     yes.type = no.type = "button";
     yes.addEventListener("click", function () {
-      window.CqReel.remove(me.reelKey, p.id).then(function () { delete clips[p.id]; renderReel(); });
+      var jobs = [];
+      if (clips[p.id] && window.CqReel) jobs.push(window.CqReel.remove(me.reelKey, p.id));
+      if (acct[p.id]) jobs.push(fetch("/api/account/clips/" + encodeURIComponent(p.id) + "/delete", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" })
+        .then(function (r) { if (!r.ok) throw new Error("We couldn't remove it from your account just now. Please try again."); }));
+      Promise.all(jobs).then(function () { delete clips[p.id]; delete acct[p.id]; $("reel-msg").textContent = "Clip deleted."; renderReel(); })
+        .catch(function (e) { $("reel-msg").textContent = e.message; });
     });
     no.addEventListener("click", function () { q.remove(); });
     q.appendChild(yes); q.appendChild(no); li.appendChild(q); yes.focus();
   }
-  // Play my reel: every saved clip, in order, one after the other.
+  // Play my reel: every clip, in order, one after the other.
   function playAt(k) {
     var v = $("reel-video"), id = order[k];
     if (!id) { stopReel(true); return; }
     playing = k;
     var p = REEL.filter(function (x) { return x.id === id; })[0];
-    v.src = urlFor(clips[id].blob);
+    v.src = urlFor(blobOf(id));
     $("reel-now").textContent = "Playing " + (k + 1) + " of " + order.length + ": " + p.title;
     var pl = v.play && v.play(); if (pl && pl.catch) pl.catch(function () {});
   }
@@ -150,19 +182,21 @@
   });
 
   function loadReel() {
-    if (!window.CqReel || !window.CqReel.available || !me.reelKey) {
-      $("reel-note").textContent = "This browser can't keep video clips. Try Chrome, Edge, Firefox or Safari, and make sure it isn't in private mode.";
-      renderReel();
-      return;
-    }
-    window.CqReel.list(me.reelKey).then(function (list) {
-      clips = {};
-      list.forEach(function (c) { if (c && c.blob) clips[c.part] = c; });
-      renderReel();
-    }).catch(function () {
-      $("reel-note").textContent = "We couldn't open the clips saved in this browser. If it's in private mode, clips can't be kept.";
-      renderReel();
-    });
+    var local = (window.CqReel && window.CqReel.available && me.reelKey)
+      ? window.CqReel.list(me.reelKey).catch(function () { $("reel-note").textContent = "We couldn't open the clips saved in this browser. If it's in private mode, use Save to my account instead."; return []; })
+      : Promise.resolve([]);
+    var saved = getJson("/api/account/clips").then(function (j) { return (j && j.clips) || []; });
+    Promise.all([local, saved]).then(function (r) {
+      clips = {}; acct = {};
+      r[0].forEach(function (c) { if (c && c.blob) clips[c.part] = c; });
+      // Clips in the account but not on this device: fetch them to play here.
+      return Promise.all(r[1].map(function (a) {
+        acct[a.part] = { savedAt: a.savedAt, blob: null };
+        if (clips[a.part]) return null;
+        return fetch("/api/account/clips/" + encodeURIComponent(a.part), { credentials: "same-origin", cache: "no-store" })
+          .then(function (x) { return x.ok ? x.blob() : null; }).then(function (b) { if (b) acct[a.part].blob = b; }).catch(function () {});
+      }));
+    }).then(renderReel, renderReel);
   }
 
   // ---- 3. From your recruiter (as before) -------------------------------------
@@ -217,7 +251,6 @@
   });
 
   // ---- Start --------------------------------------------------------------------
-  var getJson = function (u) { return fetch(u, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
   getJson("/api/account/me").then(function (j) {
     if (!j || !j.signedIn) return; // account.js sends them to sign in
     me.name = j.name || ""; me.reelKey = j.reelKey || "";

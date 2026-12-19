@@ -36,6 +36,7 @@ const inactive = require("./inactive");
 const jobsearch = require("./jobsearch");
 const weekly = require("./weekly");
 const photo = require("./photo");
+const clips = require("./clips");
 const welcome = require("./welcome");
 const livelink = require("./livelink");
 const aiLevel = require("../lib/aiLevel");
@@ -299,7 +300,7 @@ function mountAccounts(app, opts = {}) {
       aiNudgeSeen: req.user.aiNudgeSeen,
       // Labels this account's video clips in the browser's own storage, so two
       // people sharing a computer never see each other's highlights reel.
-      // The clips themselves never come to us (public/js/reel-store.js).
+      // Clips only come to us if they press Save to my account (accounts/clips.js).
       reelKey: crypto.createHash("sha256").update("reel:" + req.user.id).digest("hex").slice(0, 24),
     });
   });
@@ -497,13 +498,16 @@ function mountAccounts(app, opts = {}) {
     res.set("Cache-Control", "no-store");
     const pic = await photo.fileFor(adminClient(), req.user.id).catch(() => null);
     if (pic) out.about += " Your profile photo is in the zip as profile-photo.jpg.";
-    if (!docs.length && !pic) {
+    const clipFiles = adminClient() ? await clips.filesFor(adminClient(), req.user.id).catch(() => []) : [];
+    if (clipFiles.length) out.about += " The video clips you saved are in the video-clips folder.";
+    if (!docs.length && !pic && !clipFiles.length) {
       res.set("Content-Disposition", 'attachment; filename="my-comquat-data.json"');
       return res.json(out);
     }
     // With saved documents or a photo, send one zip: the data file plus every document.
     const files = [{ name: "my-comquat-data.json", data: JSON.stringify(out, null, 2) }];
     if (pic) files.push({ name: "profile-photo.jpg", data: pic });
+    files.push(...clipFiles);
     const used = new Set();
     for (const d of docs) {
       const row = await documents.getOne(req, d.id);
@@ -601,6 +605,7 @@ function mountAccounts(app, opts = {}) {
   const linkLimit = limiter(30, 15 * 60 * 1000);
   jobsearch.mount(app, api, { adminClient, enabled, needUser, writeLimit, requireJson, linkLimit });
   photo.mount(api, { adminClient, needUser, writeLimit, requireJson });
+  clips.mount(api, { adminClient, needUser, writeLimit, requireJson });
 
   app.use("/api/account", express.json({ limit: "50kb" }), api);
 

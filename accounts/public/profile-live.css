@@ -95,3 +95,8 @@ html body.lk.lk.lk main #profile-card.lv .prof-sec>summary{grid-template-columns
 }
 @media (max-width:520px){#profile-card.lv .lv-slots{grid-template-columns:1fr}#profile-card.lv .lv-slot{min-height:0}}
 @media (prefers-reduced-motion:reduce){#profile-card.lv *{scroll-behavior:auto!important}}
+/* Save to my account (19 Dec 2026) */
+html body.lk.lk.lk main #profile-card.lv .lv-up{color:var(--lv-go)}
+#profile-card.lv .lv-up[disabled]{opacity:.6;cursor:wait;text-decoration:none}
+#profile-card.lv #reel-msg:empty{display:none}
+#profile-card.lv #reel-msg{font-weight:700;color:var(--lv-sun)}

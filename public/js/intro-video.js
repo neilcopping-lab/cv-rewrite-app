@@ -5,8 +5,9 @@
 // Four short clips instead of one 90-second performance, one at a time, with
 // the tips for each from Field Guide N°02 (lib/journeys.js VIDEO_PARTS):
 //   Set up  ->  1 The intro  ->  2 Story one  ->  3 Story two  ->  4 The close  ->  Done
-// No AI. The clips are kept in this browser only (public/js/reel-store.js):
-// nothing is uploaded, so it works with the AI setting on Off too.
+// No AI, so it works with the AI setting on Off too. Clips are kept in this
+// browser (public/js/reel-store.js) and only go to the account when the person
+// presses Save to my account (accounts/clips.js).
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
@@ -105,7 +106,7 @@
       li.appendChild(el("b", null, (i + 1) + ". " + p.title));
       var b = el("button", "linkbtn", saved[p.id] ? "Record again" : "Record it now"); b.type = "button";
       b.addEventListener("click", function () { go(p.id); });
-      li.appendChild(el("span", null, saved[p.id] ? "Saved on this device" : "Not recorded yet"));
+      li.appendChild(el("span", null, saved[p.id] ? "In your reel" : "Not recorded yet"));
       li.appendChild(b); ul.appendChild(li);
     });
     c.appendChild(ul);
@@ -200,7 +201,9 @@
   function record() {
     var p = partOf(step); if (!p || !stream) return;
     var type = pick(); chunks = [];
-    try { rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); }
+    // About 1.2 megabits a second: sharp enough for a face on a phone, and a 30 second clip stays near 5 MB.
+    var opts = { videoBitsPerSecond: 1200000, audioBitsPerSecond: 96000 }; if (type) opts.mimeType = type;
+    try { rec = new MediaRecorder(stream, opts); }
     catch (e) { $("iv-cam-msg").textContent = "This browser couldn't start recording. Try Chrome, Edge or Safari."; return; }
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
@@ -248,19 +251,26 @@
   $("iv-keep").addEventListener("click", function () {
     if (!take) return;
     var p = partOf(take.part), i = PARTS.indexOf(p), b = $("iv-keep");
-    if (!window.CqReel || !window.CqReel.available || !me.reelKey) { $("iv-cam-msg").textContent = "This browser can't keep clips. Press Save a copy to my device instead."; return; }
+    var onDevice = !!(window.CqReel && window.CqReel.available && me.reelKey);
     b.disabled = true;
-    window.CqReel.put(me.reelKey, p.id, take.blob, { dur: take.dur }).then(function () {
+    // This browser can't keep clips (private mode, say): the button says Save to my account, and that's what it does.
+    var keep = onDevice ? window.CqReel.put(me.reelKey, p.id, take.blob, { dur: take.dur }) : toAccount(p.id, take.blob);
+    keep.then(function () {
       saved[p.id] = true;
-      say("Clip " + (i + 1) + ", " + p.title + ", is in your reel.", true);
+      say("Clip " + (i + 1) + ", " + p.title + ", is in your reel" + (onDevice ? " on this device. To watch it on any device, press Save to my account on My profile." : " and saved to your account."), true);
       b.disabled = false;
       go(i < PARTS.length - 1 ? PARTS[i + 1].id : "done");
       if (i < PARTS.length - 1) $("iv-cam-msg").textContent = "On to clip " + (i + 2) + ". Read the tips, then press record when you're ready.";
     }).catch(function () {
       b.disabled = false;
-      $("iv-cam-msg").textContent = "We couldn't save that clip in this browser (it may be in private mode, or full). Press Save a copy to my device instead.";
+      $("iv-cam-msg").textContent = onDevice ? "We couldn't save that clip in this browser (it may be full). Press Save a copy to my device instead." : "We couldn't save that clip to your account just now. Press Save a copy to my device, or try again.";
     });
   });
+
+  function toAccount(part, blob) {
+    return fetch("/api/account/clips/" + encodeURIComponent(part), { method: "POST", credentials: "same-origin", headers: { "Content-Type": (blob.type || "video/webm").split(";")[0] }, body: blob })
+      .then(function (r) { if (!r.ok) throw new Error("upload"); });
+  }
 
   // ---- start -------------------------------------------------------------------
   var getJson = function (u) { return fetch(u, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
@@ -270,6 +280,7 @@
     return Promise.all([
       getJson("/api/master"),
       window.CqReel && me.reelKey ? window.CqReel.list(me.reelKey).catch(function () { return []; }) : Promise.resolve([]),
+      getJson("/api/account/clips"),
     ]).then(function (r) {
       var m = r[0];
       if (m && m.journeys && m.journeys.video && m.journeys.video.parts && m.journeys.video.parts.length) PARTS = m.journeys.video.parts;
@@ -279,7 +290,8 @@
       }
       notes = (m && m.cv && m.cv.videoPlan) || {};
       (r[1] || []).forEach(function (c) { saved[c.part] = true; });
-      if (!window.CqReel || !window.CqReel.available) say("This browser can't keep clips, so you'll need to download each one. Try Chrome, Edge, Firefox or Safari, not in private mode.", false);
+      ((r[2] && r[2].clips) || []).forEach(function (c) { saved[c.part] = true; });
+      if (!window.CqReel || !window.CqReel.available) { say("This browser can't keep clips on this device, so Keep this clip will save each one to your account instead. Only you can watch them.", false); $("iv-keep").textContent = "Save to my account"; }
       var want = new URLSearchParams(location.search).get("part");
       go(want && (partOf(want) || want === "done") ? want : "setup");
     });
