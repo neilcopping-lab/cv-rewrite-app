@@ -94,7 +94,7 @@
       body.appendChild(ul);
     }
     var lf = p.lookingFor || {}, rows = [["roles", "The job I want"], ["where", "Where"], ["hours", "Hours"], ["start", "When I can start"], ["pay", "Pay (only you see this)"]].filter(function (x) { return lf[x[0]]; });
-    var more = [["Something I'm proud of", p.proud], ["What people say about me", p.people], ["What matters to me at work", (p.values || []).join(", ")], ["What I'd like to learn", (p.learn || []).join(", ")]].filter(function (x) { return x[1]; });
+    var more = [["Something I'm proud of", p.proud], ["What people say about me", p.people], ["What I'd bring to a team", p.bring], ["What matters to me at work", (p.values || []).join(", ")], ["What I'd like to learn", (p.learn || []).join(", ")]].filter(function (x) { return x[1]; });
     if (rows.length || more.length) {
       var grid = el("div", "lv-oth");
       if (rows.length) { var box = el("div"); box.appendChild(el("h4", null, "What I'm looking for")); var dl = el("ul", "lv-dot"); rows.forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, x[1] + ": ")); li.appendChild(document.createTextNode(lf[x[0]])); dl.appendChild(li); }); box.appendChild(dl); grid.appendChild(box); }

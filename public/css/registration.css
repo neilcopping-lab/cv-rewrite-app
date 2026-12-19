@@ -30,3 +30,32 @@ html body.lk.lk.lk main .rg-panel h3{font-size:21px!important;margin:26px 0 6px!
 html body.lk.lk.lk main .rg-panel h2 label.rg-q{display:block;font:800 clamp(24px,3.2vw,32px)/1.15 "Bricolage Grotesque","DM Sans",sans-serif!important;color:var(--ink)!important;letter-spacing:-.015em!important;margin:0!important;text-transform:none!important}
 html body.lk.lk.lk main .rg-panel label.rg-fq{font:700 18px/1.35 "DM Sans",system-ui,sans-serif!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
 html body.lk.lk.lk main .rg-panel label.rg-flab{font:700 16px/1.3 "DM Sans",system-ui,sans-serif!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
+/* the video meeting (19 Dec 2026) */
+.rg-ways{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin:10px 0}
+.rg-way{border:2px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.rg-way-on{border-color:var(--ink);background:var(--pale)}
+.rg-way b{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:21px}
+.rg-way p{margin:0}.rg-way .btn{align-self:flex-start;margin-top:auto}
+.rg-tips{list-style:none;padding:0;margin:10px 0 14px}
+.rg-tips li{display:grid;grid-template-columns:90px 1fr;gap:12px;padding:10px 0;border-top:2px solid var(--line)}
+.rg-tips b{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:18px}
+html body.lk.lk.lk main .rg-panel h2.rg-vq{font-size:clamp(22px,2.8vw,28px)!important;line-height:1.25!important}
+.rg-top{margin:0 0 10px}
+.rg-cliptips{background:var(--pale);border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.rg-cliptips p{margin:8px 0 0}
+.rg-stage{position:relative;background:#17191C;border-radius:16px;overflow:hidden;aspect-ratio:16/9;margin:6px 0 10px}
+.rg-stage video{width:100%;height:100%;object-fit:cover;display:block}
+.rg-live{transform:scaleX(-1)}
+.rg-play{object-fit:contain!important;background:#000}
+.rg-frame{position:absolute;inset:0;pointer-events:none}
+.rg-frame:before{content:"";position:absolute;left:0;right:0;top:33.3%;height:2px;background:rgba(255,255,255,.8)}
+.rg-frame span{position:absolute;left:12px;top:calc(33.3% - 30px);color:#fff;font-weight:700;font-size:14px;background:rgba(23,25,28,.6);padding:2px 8px;border-radius:6px}
+.rg-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 110px/1 "Bricolage Grotesque","DM Sans",sans-serif;color:#fff;background:rgba(23,25,28,.45)}
+.rg-bar{position:relative;height:12px;background:var(--pale);border-radius:999px;overflow:hidden}
+.rg-fill{height:100%;width:0;background:var(--soft);border-radius:999px}
+.rg-fill.ok{background:#1F6B45}.rg-fill.over{background:var(--deep)}
+.rg-bar i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.rg-clock{margin:8px 0 0}.rg-clock b{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:22px;margin-right:8px}
+.rg-words{margin-top:10px}
+.rg-voice{margin-top:14px}
+@media (max-width:700px){.rg-ways{grid-template-columns:1fr}.rg-tips li{grid-template-columns:1fr;gap:2px}}

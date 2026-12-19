@@ -14,7 +14,7 @@ const answers = {
 };
 
 test("everyone gets the same questions, in the same order", () => {
-  assert.deepEqual(reg.IDS, ["about", "best", "proud", "people", "values", "learn", "roles", "where", "hours", "start", "pay"]);
+  assert.deepEqual(reg.IDS, ["about", "best", "proud", "people", "values", "bring", "learn", "roles", "where", "hours", "start", "pay"]);
   assert.ok(reg.QUESTIONS.every((q) => q.q && q.hint && !/\u2014/.test(q.q + q.hint)));
 });
 
@@ -56,4 +56,11 @@ test("the AI draft can't add numbers, clichés or personal details", async () =>
     assert.deepEqual(p.learn, [], "they didn't answer the learn question");
     assert.equal(p.lookingFor.pay, "£30,000", "practical answers go in as typed");
   } finally { ai.askJSON = real; }
+});
+
+test("on camera, four answers follow the video creator's rules and become the reel's four clips", () => {
+  const clips = reg.QUESTIONS.filter((q) => q.video && q.video.clip).map((q) => [q.id, q.video.clip]);
+  assert.deepEqual(clips, [["about", "intro"], ["best", "story1"], ["proud", "story2"], ["bring", "close"]]);
+  for (const q of reg.QUESTIONS.filter((x) => x.video && x.video.clip)) assert.ok(q.video.putIn && q.video.leaveOut && /seconds/.test(q.video.time));
+  assert.ok(reg.QUESTIONS.filter((q) => q.kind === "practical").every((q) => !q.video), "pay, hours and the rest are never asked on camera");
 });
