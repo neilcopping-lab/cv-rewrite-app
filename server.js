@@ -1576,7 +1576,7 @@ async function loadReg(req) {
 async function saveReg(req, state) {
   const body = Buffer.from(JSON.stringify(state));
   await req.sb.storage.from(REG_BUCKET).remove([regPath(req)]).catch(() => {});
-  const { error } = await req.sb.storage.from(REG_BUCKET).upload(regPath(req), body, { contentType: "text/plain", upsert: true });
+  const { error } = await req.sb.storage.from(REG_BUCKET).upload(regPath(req), body, { contentType: "text/plain", upsert: false });
   if (error) throw new Error(error.message);
 }
 // Like masterShield, plus the name on their account, which may not be on a CV yet.
@@ -1681,7 +1681,7 @@ app.post("/api/my-cv", (req, res, next) => (needAccount(req, res) ? next() : nul
     await bucket.remove([myCvPath(req, "pdf"), myCvPath(req, "docx"), myCvPath(req, "txt"), myCvPath(req, "json")]).catch(() => {});
     const meta = { fileName: String(f.originalname || `my-cv.${ext}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120), ext, addedAt: new Date().toISOString() };
     for (const [path, body, type] of [[myCvPath(req, ext), buf, MYCV_EXT[ext]], [myCvPath(req, "txt"), Buffer.from(text.slice(0, 60000)), "text/plain"], [myCvPath(req, "json"), Buffer.from(JSON.stringify(meta)), "text/plain"]]) {
-      const { error } = await bucket.upload(path, body, { contentType: type, upsert: true });
+      const { error } = await bucket.upload(path, body, { contentType: type, upsert: false });
       if (error) throw new Error(error.message);
     }
     res.json({ ok: true, has: true, fileName: meta.fileName, addedAt: meta.addedAt, message: "Your CV is saved. Only you can see it." });

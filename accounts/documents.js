@@ -121,7 +121,7 @@ async function saveView(req, storagePath, view) {
   const v = cleanView(view);
   if (!v) return;
   try {
-    const up = await req.sb.storage.from(BUCKET).upload(storagePath + VIEW_SUFFIX, Buffer.from(JSON.stringify(v)), { contentType: "text/plain", upsert: true });
+    const up = await req.sb.storage.from(BUCKET).upload(storagePath + VIEW_SUFFIX, Buffer.from(JSON.stringify(v)), { contentType: "text/plain", upsert: false });
     if (up.error) console.error("[documents] view not kept:", up.error.message);
   } catch (e) { console.error("[documents] view not kept:", e.message); }
 }
