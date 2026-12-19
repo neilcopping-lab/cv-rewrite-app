@@ -1648,6 +1648,153 @@ app.post("/api/registration/write", async (req, res) => {
 });
 app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
 
+// ---------- the Comquat Showcase (lib/showcaseLink.js; Neil, 19 Dec 2026) ----------
+// Off unless SHOWCASE=on. Their choice is kept in their private folder as
+// showcase.json, so deleting the account deletes it (and takes their card down).
+const showcaseLink = require("./lib/showcaseLink");
+const scPath = (uid) => `${uid}/showcase.json`;
+const ADULT_DAYS = 7;
+async function scLoad(sb, uid) {
+  const { data, error } = await sb.storage.from(REG_BUCKET).download(scPath(uid));
+  if (error || !data) return null;
+  try { return JSON.parse(await data.text()); } catch (_) { return null; }
+}
+async function scSave(sb, uid, state) {
+  await sb.storage.from(REG_BUCKET).remove([scPath(uid)]).catch(() => {});
+  if (!state) return;
+  const { error } = await sb.storage.from(REG_BUCKET).upload(scPath(uid), Buffer.from(JSON.stringify(state)), { contentType: "text/plain", upsert: false });
+  if (error) throw new Error(error.message);
+}
+const scHash = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+// What goes to the agency: their name and sign-in email (so the recruiter can
+// ask for their OK), where and what they're looking for, and the profile they checked.
+async function scPayload(req, reg) {
+  let name = "";
+  try { const { data } = await req.sb.from("profiles").select("full_name").eq("id", req.user.id).maybeSingle(); name = (data && data.full_name) || ""; } catch (_) { /* try the CV */ }
+  if (!name) { try { const m = await loadMaster(req); name = (m && m.cv.header && m.cv.header.name) || ""; } catch (_) { /* none */ } }
+  const lf = (reg.profile && reg.profile.lookingFor) || {};
+  return { name: String(name).trim().slice(0, 120), email: req.user.email, where: lf.where || reg.answers.where || "", roles: lf.roles || reg.answers.roles || "", profile: showcaseLink.profileText(reg.profile) };
+}
+app.get("/api/showcase", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  res.set("Cache-Control", "no-store");
+  if (!showcaseLink.enabled()) return res.json({ open: false });
+  try {
+    const [reg, st] = await Promise.all([loadReg(req).catch(() => null), scLoad(req.sb, req.user.id)]);
+    const out = { open: true, ready: !!(reg && reg.profile && reg.checked), hasWhere: !!(reg && ((reg.profile && reg.profile.lookingFor && reg.profile.lookingFor.where) || reg.answers.where)), joined: !!(st && st.joinedAt), adultPending: !!(st && st.adult && !st.adult.okAt), adultName: st && st.adult ? st.adult.name : null };
+    if (out.joined) {
+      try { out.remote = await showcaseLink.status(req.user.id); } catch (_) { out.remote = null; }
+    }
+    res.json(out);
+  } catch (e) { masterFail(res, e, "load"); }
+});
+app.post("/api/showcase/join", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  if (!showcaseLink.enabled()) return res.status(404).json({ error: "The showcase isn't open yet." });
+  const b = req.body || {};
+  if (b.agree !== true) return res.status(400).json({ error: "Tick to say you've read how the showcase works." });
+  if (b.over18 !== true && b.over18 !== false) return res.status(400).json({ error: "Tell us whether you're 18 or over." });
+  try {
+    const reg = await loadReg(req);
+    if (!reg || !reg.profile || !reg.checked) return res.status(400).json({ error: "Check and approve your registration profile first. It's what your recruiter reads before meeting you." });
+    const payload = await scPayload(req, reg);
+    if (!payload.name) return res.status(400).json({ error: "Add your name to your account or your CV first, so your recruiter knows who they're meeting." });
+    if (!payload.where) return res.status(400).json({ error: "Say where you'd like to work in your registration profile, so we can match you with an agency near you." });
+    if (b.over18) {
+      const remote = await showcaseLink.join(req.user.id, payload);
+      await scSave(req.sb, req.user.id, { joinedAt: new Date().toISOString(), under18: false });
+      return res.json({ ok: true, joined: true, remote });
+    }
+    // 16 or 17: a trusted adult says yes first, by email.
+    const adultName = String(b.adultName || "").trim().slice(0, 120), adultEmail = String(b.adultEmail || "").trim().toLowerCase().slice(0, 200);
+    if (!adultName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adultEmail)) return res.status(400).json({ error: "Add your trusted adult's name and email address." });
+    if (adultEmail === String(req.user.email || "").toLowerCase()) return res.status(400).json({ error: "Your trusted adult needs their own email address, not yours." });
+    const secret = crypto.randomBytes(24).toString("base64url");
+    const token = `${Buffer.from(req.user.id).toString("base64url")}.${secret}`;
+    await scSave(req.sb, req.user.id, { under18: true, payload, adult: { name: adultName, email: adultEmail, sitIn: !!b.sitIn, tokenHash: scHash(secret), askedAt: new Date().toISOString(), okAt: null } });
+    await email.sendShowcaseAdult({ to: adultEmail, adultName, seekerName: payload.name.split(" ")[0], link: `${BASE}/showcase-adult.html?t=${encodeURIComponent(token)}` });
+    res.json({ ok: true, adultPending: true });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    masterFail(res, e, "save");
+  }
+});
+app.post("/api/showcase/leave", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  try {
+    let out = { left: true, agencyKeeps: false };
+    if (showcaseLink.enabled()) out = await showcaseLink.leave(req.user.id);
+    await scSave(req.sb, req.user.id, null);
+    res.json({ ok: true, ...out });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    masterFail(res, e, "save");
+  }
+});
+// The trusted adult's page: shows what they're agreeing to; only a person
+// pressing Yes counts (email scanners open links).
+async function scAdult(t) {
+  const admin = accountsAdmin();
+  const [u, secret] = String(t || "").split(".");
+  if (!admin || !u || !secret) return null;
+  let uid; try { uid = Buffer.from(u, "base64url").toString("utf8"); } catch (_) { return null; }
+  if (!/^[0-9a-f-]{36}$/i.test(uid)) return null;
+  const st = await scLoad(admin, uid);
+  if (!st || !st.adult || !st.adult.tokenHash) return null;
+  const a = Buffer.from(st.adult.tokenHash), b = Buffer.from(scHash(secret));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (!st.adult.okAt && Date.now() - Date.parse(st.adult.askedAt) > ADULT_DAYS * 864e5) return { expired: true };
+  return { admin, uid, st };
+}
+app.get("/api/showcase/adult", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!showcaseLink.enabled()) return res.status(404).json({ error: "The showcase isn't open yet." });
+  const x = await scAdult(req.query.t).catch(() => null);
+  if (!x) return res.status(404).json({ error: "This link doesn't work. It may have been replaced by a newer one." });
+  if (x.expired) return res.status(410).json({ error: "This link has run out. Ask them to send you a new one from their account." });
+  // The adult can read the profile and watch any clips saved to the account, to
+  // check nothing in shot shows where the young person lives or studies.
+  const accClips = require("./accounts/clips");
+  const saved = x.st.adult.okAt ? [] : await accClips.listFor(x.admin, x.uid).catch(() => []);
+  res.json({ seeker: ((x.st.payload && x.st.payload.name) || "").split(" ")[0], adult: x.st.adult.name, sitIn: !!x.st.adult.sitIn, done: !!x.st.adult.okAt,
+    profile: x.st.adult.okAt ? "" : ((x.st.payload && x.st.payload.profile) || ""), clips: saved.map((c) => c.part) });
+});
+app.get("/api/showcase/adult/clip/:part", async (req, res) => {
+  if (!showcaseLink.enabled()) return res.status(404).end();
+  const x = await scAdult(req.query.t).catch(() => null);
+  if (!x || x.expired || x.st.adult.okAt) return res.status(404).end();
+  const accClips = require("./accounts/clips");
+  const c = (await accClips.listFor(x.admin, x.uid).catch(() => [])).find((y) => y.part === req.params.part);
+  if (!c) return res.status(404).end();
+  const { data } = await x.admin.storage.from(REG_BUCKET).download(accClips.pathFor(x.uid, c.part, c.ext)).catch(() => ({}));
+  if (!data) return res.status(404).end();
+  res.set({ "Cache-Control": "private, no-store", "Content-Type": c.ext === "mp4" ? "video/mp4" : "video/webm" });
+  res.send(Buffer.from(await data.arrayBuffer()));
+});
+app.post("/api/showcase/adult", async (req, res) => {
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  if (!showcaseLink.enabled()) return res.status(404).json({ error: "The showcase isn't open yet." });
+  if (req.body.yes !== true) return res.status(400).json({ error: "Tick to say yes." });
+  try {
+    const x = await scAdult(req.body.t);
+    if (!x) return res.status(404).json({ error: "This link doesn't work. It may have been replaced by a newer one." });
+    if (x.expired) return res.status(410).json({ error: "This link has run out. Ask them to send you a new one from their account." });
+    if (x.st.adult.okAt) return res.json({ ok: true, already: true });
+    const okAt = Date.now();
+    const adult = { name: x.st.adult.name, email: x.st.adult.email, okAt, sitIn: req.body.sitIn === true || !!x.st.adult.sitIn };
+    await showcaseLink.join(x.uid, { ...x.st.payload, under18: true, adult });
+    await scSave(x.admin, x.uid, { joinedAt: new Date(okAt).toISOString(), under18: true, adult: { name: adult.name, email: adult.email, sitIn: adult.sitIn, okAt: new Date(okAt).toISOString() } });
+    res.json({ ok: true });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error("[showcase] adult:", e.message);
+    res.status(500).json({ error: "Something went wrong. Please try again in a minute." });
+  }
+});
+
+
 // "My CV" on My profile (Neil, 19 Dec 2026): their current CV, with Update and
 // Remove. Never shown on the profile itself; it's read to build the profile.
 // Kept in their own private folder: the file, its text, and when it was added.
