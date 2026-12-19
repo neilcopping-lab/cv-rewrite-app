@@ -84,6 +84,14 @@ html body.lk.lk.lk .tool-grid .tool{box-shadow:none!important;border:0!important
 html body.lk.lk.lk .tool-grid .tool:nth-child(1){background:#FF8A1F!important}html body.lk.lk.lk .tool-grid .tool:nth-child(1) :is(strong,span){color:#2A1400!important}html body.lk.lk.lk .tool-grid .tool:nth-child(1) em{background:#2A1400!important;color:#fff!important}
 html body.lk.lk.lk .tool-grid .tool:nth-child(2){background:#1F6B45!important}html body.lk.lk.lk .tool-grid .tool:nth-child(3){background:linear-gradient(100deg,#7C3AED,#B833B2)!important}html body.lk.lk.lk .tool-grid .tool:nth-child(4){background:linear-gradient(100deg,#CF2138,#3A0A12)!important}html body.lk.lk.lk .tool-grid .tool:nth-child(5){background:#17191C!important}
 
+/* Each tool card in its own app's colour, by name, not by place in the list (19 Dec 2026) */
+html body.lk.lk.lk .tool-grid .tool.tool-cv{background:#FF8A1F!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-cv :is(strong,span){color:#2A1400!important}html body.lk.lk.lk .tool-grid .tool.tool-cv em{background:#2A1400!important;color:#fff!important}
+html body.lk.lk.lk .tool-grid .tool.tool-prep{background:#1F6B45!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-prep :is(strong,span){color:#fff!important}html body.lk.lk.lk .tool-grid .tool.tool-prep em{background:#fff!important;color:#0B2417!important}
+html body.lk.lk.lk .tool-grid .tool.tool-builder{background:linear-gradient(100deg,#7C3AED,#B833B2)!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-builder :is(strong,span){color:#fff!important}html body.lk.lk.lk .tool-grid .tool.tool-builder em{background:#fff!important;color:#22093F!important}
+html body.lk.lk.lk .tool-grid .tool.tool-reg{background:#FF5C93!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-reg :is(strong,span){color:#2A0A18!important}html body.lk.lk.lk .tool-grid .tool.tool-reg em{background:#2A0A18!important;color:#fff!important}
+html body.lk.lk.lk .tool-grid .tool.tool-pitch{background:linear-gradient(100deg,#CF2138,#3A0A12)!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-pitch :is(strong,span){color:#fff!important}html body.lk.lk.lk .tool-grid .tool.tool-pitch em{background:#fff!important;color:#2B0509!important}
+html body.lk.lk.lk .tool-grid .tool.tool-options{background:#17191C!important;border:0!important}html body.lk.lk.lk .tool-grid .tool.tool-options span{color:#fff!important}html body.lk.lk.lk .tool-grid .tool.tool-options strong{color:#E6FF1A!important}html body.lk.lk.lk .tool-grid .tool.tool-options em{background:#E6FF1A!important;color:#17191C!important}
+
 html body.lk.lk.lk .tool-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))!important}
 html body.lk.lk.lk.pitch .mcv-main :is(.layout,.col-form,.step){margin-left:0!important}html body.lk.lk.lk .mcv-main{margin-bottom:60px!important}
 
