@@ -503,6 +503,11 @@ function mountAccounts(app, opts = {}) {
     if (pic) out.about += " Your profile photo is in the zip as profile-photo.jpg.";
     const clipFiles = adminClient() ? await clips.filesFor(adminClient(), req.user.id).catch(() => []) : [];
     if (clipFiles.length) out.about += " The video clips you saved are in the video-clips folder.";
+    // "My CV": the current CV they uploaded on My profile.
+    for (const ext of ["pdf", "docx"]) {
+      const { data } = await req.sb.storage.from("documents").download(`${req.user.id}/my-cv.${ext}`).catch(() => ({}));
+      if (data) { clipFiles.push({ name: `my-cv.${ext}`, data: Buffer.from(await data.arrayBuffer()) }); out.about += ` Your current CV is in the zip as my-cv.${ext}.`; }
+    }
     if (!docs.length && !pic && !clipFiles.length) {
       res.set("Content-Disposition", 'attachment; filename="my-comquat-data.json"');
       return res.json(out);

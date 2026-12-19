@@ -65,7 +65,10 @@
       t.appendChild(btn("btn btn-ghost", n ? "Carry on in words" : "Start in words", function () { mode = "type"; ask(n ? firstUnanswered() : 0); }));
       ways.appendChild(t);
       p.appendChild(ways);
-      if (n) { var acts0 = el("p", "rg-acts"); acts0.appendChild(btn("linkbtn", "Go to my profile", review)); p.appendChild(acts0); }
+      var acts0 = el("p", "rg-acts");
+      if (n) acts0.appendChild(btn("linkbtn", "Go to my profile", review));
+      if (ai) acts0.appendChild(btn("linkbtn", "Or build my profile from the documents in my account", buildFromDocs));
+      p.appendChild(acts0);
       return focusPanel();
     }
     var acts = el("p", "rg-acts");
@@ -168,6 +171,27 @@
       proud: f("proud"), people: f("people").slice(0, 300), values: a.values ? [a.values.slice(0, 80)] : [], learn: a.learn ? [a.learn.slice(0, 120)] : [], bring: f("bring").slice(0, 300), lookingFor: lf, byAi: false };
   }
 
+  // ---- Build my profile from my documents ---------------------------------------------
+  // Everything in their account, newest first (see lib/registration.js fromDocs).
+  function buildFromDocs() {
+    camOff(); progress("Building your profile"); say(""); var p = panel();
+    p.appendChild(el("h2", null, "Building your profile from your documents"));
+    p.appendChild(el("p", null, "Reading your current CV, your CV Builder CV, CVs you've saved, any profile from a recruiter and your interview answers. This takes about a minute."));
+    focusPanel();
+    if (!ai) { p.appendChild(el("p", "rg-note", "Your AI setting is Off, so we can't build it from your documents. You can switch it on in My account, or answer the interview questions and write it yourself.")); var a = el("p", "rg-acts"); a.appendChild(btn("btn btn-primary", "Answer the questions instead", function () { start(); })); p.appendChild(a); return; }
+    save(true).then(function () { return post("/api/registration/write", { task: "fromDocs" }); })
+      .then(function (j) {
+        state.profile = j.profile; state.checked = false; save();
+        editor((j.used || []).length ? "Built from: " + j.used.join("; ") + "." : "");
+      })
+      .catch(function (e) {
+        p.textContent = ""; p.appendChild(el("h2", null, "We couldn't build it yet"));
+        p.appendChild(el("p", null, e.message));
+        var a = el("p", "rg-acts"); var back = el("a", "btn btn-primary", "Add my current CV"); back.href = "/account/me.html#lv-mycv"; a.appendChild(back);
+        a.appendChild(btn("btn btn-ghost", "Answer the questions instead", function () { start(); })); p.appendChild(a);
+      });
+  }
+
   // ---- Your profile: change anything, then tick that it's true ------------------------------
   function field(p, label, value, rows, max, onIn, hint) {
     var id = "rg-p-" + Math.random().toString(36).slice(2, 8);
@@ -180,11 +204,12 @@
     return x;
   }
   var tick;
-  function editor() {
+  function editor(usedLine) {
     progress("Your profile"); say(""); var p = panel(), pr = state.profile;
     pr.lookingFor = pr.lookingFor || {}; pr.strengths = pr.strengths || [];
     p.appendChild(el("h2", null, "Your profile"));
     p.appendChild(el("p", null, "Change anything that isn't quite you. Only you can see this. It goes on My profile, and it's only shared if you choose to join the showcase."));
+    if (typeof usedLine === "string" && usedLine) p.appendChild(el("p", "rg-hint", usedLine));
     if (pr.byAi) p.appendChild(el("p", "ai-warn rg-warn", AI_WARN));
     field(p, "Your headline", pr.headline, 1, 160, function (v) { pr.headline = v; }, "One line on who you are and what you're good at.");
     field(p, "About you", pr.about, 4, 900, function (v) { pr.about = v; });
@@ -216,6 +241,7 @@
     acts.appendChild(keep);
     acts.appendChild(btn("btn btn-ghost", "Back to my answers", function () { var keepP = state.profile; state.profile = null; review(); state.profile = keepP; }));
     if (ai) acts.appendChild(btn("linkbtn", "Write it again from my answers", function () { state.profile = null; review(); }));
+    if (ai) acts.appendChild(btn("linkbtn", "Build it from all my documents", buildFromDocs));
     p.appendChild(acts);
     focusPanel();
   }
@@ -428,6 +454,7 @@
       Q = j.questions || [];
       ai = j.aiLevel !== "off" && !!j.writeUp;
       if (j.state) { state.answers = j.state.answers || {}; state.follow = j.state.follow || {}; state.profile = j.state.profile || null; state.checked = !!j.state.checked; state.checkedAt = j.state.checkedAt; }
+      if (/[?&]build\b/.test(location.search)) return buildFromDocs();
       if (state.profile && /[?&]edit\b/.test(location.search)) return editor();
       start();
     });
