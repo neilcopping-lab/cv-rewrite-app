@@ -1,0 +1,233 @@
+// My profile, in the Live CV look, with the video highlights reel (Neil, 19 Dec 2026).
+//
+// Three things fill this tab:
+//   1. The CV in their account, shown the way an employer meets it on a Live
+//      CV (/api/profile-view, built by lib/profileLive.js). Nothing new is written.
+//   2. Their video highlights reel: four short clips made in the guided
+//      recorder (/intro-video.html). The clips live in this browser only
+//      (public/js/reel-store.js) and never come to us.
+//   3. Any profile a recruiter wrote with them and they signed off (as before).
+// Everything goes on the page as text, never as HTML.
+(function () {
+  "use strict";
+  var card = document.getElementById("profile-card");
+  if (!card) return;
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function niceDate(iso) { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); }
+  function show(id, on) { var x = $(id); if (x) x.classList.toggle("hidden", !on); }
+  function mmss(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+
+  // The four clips, as Field Guide N°02 sets them out. The server sends the
+  // same list with the profile; this copy is only for if that's slow to arrive.
+  var REEL = [
+    { id: "intro", title: "The intro, as a person", time: "15 to 25 seconds" },
+    { id: "story1", title: "Story one", time: "20 to 30 seconds" },
+    { id: "story2", title: "Story two", time: "20 to 30 seconds" },
+    { id: "close", title: "The close, your values", time: "15 to 20 seconds" },
+  ];
+  var me = { name: "", reelKey: "" };
+
+  // ---- 1. The CV, the Live CV way ---------------------------------------------
+  function renderCv(v) {
+    if (v && v.reel && v.reel.length) REEL = v.reel;
+    var hello = $("lv-hello");
+    if (!v || v.empty) {
+      hello.textContent = "Build your CV in the CV Builder and this page fills in with your proof, the way an employer sees it on your Live CV. Your video clips can go here straight away.";
+      show("lv-start", true);
+      return;
+    }
+    var who = me.name || v.first || "";
+    hello.textContent = [who ? "I'm " + who + (v.role ? ", " + v.role : "") + "." : "", v.lead, v.rest].filter(Boolean).join(" ");
+    var ul = $("lv-cards"); ul.textContent = "";
+    (v.cards || []).forEach(function (c, i) {
+      var li = el("li", i < 2 ? "hit" : "");
+      li.appendChild(el("b", null, c.h));
+      if (c.t) li.appendChild(el("p", null, c.t));
+      if (c.w) li.appendChild(el("small", null, c.w));
+      ul.appendChild(li);
+    });
+    show("lv-proof", (v.cards || []).length > 0);
+    var vals = $("lv-vals"); vals.textContent = "";
+    (v.values || []).forEach(function (t) { vals.appendChild(el("li", null, t)); });
+    show("lv-values", (v.values || []).length > 0);
+    var jobs = $("lv-jobs"); jobs.textContent = "";
+    (v.jobs || []).forEach(function (r, i) {
+      var d = el("details", "lv-job"); if (i === 0) d.open = true;
+      var s = el("summary"); s.appendChild(el("span", null, r.dates)); s.appendChild(el("b", null, r.title)); s.appendChild(el("span", null, r.company));
+      d.appendChild(s);
+      var list = el("ul", "lv-dot");
+      (r.lines.length ? r.lines : [[r.title, r.company].filter(Boolean).join(", ")]).forEach(function (x) { list.appendChild(el("li", null, x)); });
+      d.appendChild(list); jobs.appendChild(d);
+    });
+    var more = $("lv-more"); more.textContent = "";
+    (v.more || []).forEach(function (g) {
+      var box = el("div"); box.appendChild(el("h4", null, g.title));
+      var list = el("ul", "lv-dot");
+      g.items.forEach(function (x) { var li = el("li"); if (x.b) { li.appendChild(el("b", null, x.b + ". ")); } li.appendChild(document.createTextNode(x.t || "")); list.appendChild(li); });
+      box.appendChild(list); more.appendChild(box);
+    });
+    show("lv-work", (v.jobs || []).length > 0 || (v.more || []).length > 0);
+    show("lv-end", true);
+  }
+
+  // ---- 2. The video highlights reel ------------------------------------------
+  var clips = {}, urls = [], order = [], playing = -1;
+  function freeUrls() { urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (_) {} }); urls = []; }
+  function urlFor(blob) { var u = URL.createObjectURL(blob); urls.push(u); return u; }
+  function ext(mime) { return /mp4/.test(mime || "") ? "mp4" : "webm"; }
+
+  function renderReel() {
+    freeUrls();
+    var box = $("reel-slots"); box.textContent = "";
+    order = [];
+    REEL.forEach(function (p, i) {
+      var c = clips[p.id], li = el("li", "lv-slot" + (c ? " has" : ""));
+      li.appendChild(el("span", "lv-n", String(i + 1)));
+      li.appendChild(el("b", null, p.title));
+      if (c) {
+        order.push(p.id);
+        var u = urlFor(c.blob);
+        var vid = el("video"); vid.controls = true; vid.setAttribute("playsinline", ""); vid.preload = "metadata"; vid.src = u + "#t=0.1";
+        vid.setAttribute("aria-label", "Clip " + (i + 1) + ": " + p.title);
+        li.insertBefore(vid, li.firstChild);
+        li.appendChild(el("small", null, (c.dur ? mmss(c.dur) + ". " : "") + "Saved " + niceDate(c.savedAt)));
+        var acts = el("p", "lv-slot-acts");
+        var again = el("a", null, "Record again"); again.href = "/intro-video.html?part=" + encodeURIComponent(p.id);
+        var save = el("a", null, "Save a copy"); save.href = u; save.setAttribute("download", "my-intro-clip-" + (i + 1) + "-" + p.id + "." + ext(c.mime));
+        var del = el("button", "lv-del", "Delete"); del.type = "button";
+        del.addEventListener("click", function () { askDelete(li, p); });
+        acts.appendChild(again); acts.appendChild(save); acts.appendChild(del);
+        li.appendChild(acts);
+      } else {
+        li.appendChild(el("small", null, p.time));
+        var go = el("a", "lv-slot-go", "Record this clip"); go.href = "/intro-video.html?part=" + encodeURIComponent(p.id);
+        li.appendChild(go);
+      }
+      box.appendChild(li);
+    });
+    show("reel-play", order.length > 0);
+    $("reel-record").textContent = order.length === REEL.length ? "Re-record a clip, step by step" : order.length ? "Record the rest, step by step" : "Record my clips, step by step";
+    $("reel-record").href = "/intro-video.html" + (order.length && order.length < REEL.length ? "?part=" + encodeURIComponent(REEL.filter(function (p) { return !clips[p.id]; })[0].id) : "");
+    if (playing >= 0 && !order.length) stopReel();
+  }
+  // Deleting asks once, on the card itself.
+  function askDelete(li, p) {
+    if (li.querySelector(".lv-sure")) return;
+    var q = el("p", "lv-sure");
+    q.appendChild(document.createTextNode("Delete this clip from this device? "));
+    var yes = el("button", "lv-del", "Yes, delete it"), no = el("button", "lv-del", "Keep it");
+    yes.type = no.type = "button";
+    yes.addEventListener("click", function () {
+      window.CqReel.remove(me.reelKey, p.id).then(function () { delete clips[p.id]; renderReel(); });
+    });
+    no.addEventListener("click", function () { q.remove(); });
+    q.appendChild(yes); q.appendChild(no); li.appendChild(q); yes.focus();
+  }
+  // Play my reel: every saved clip, in order, one after the other.
+  function playAt(k) {
+    var v = $("reel-video"), id = order[k];
+    if (!id) { stopReel(true); return; }
+    playing = k;
+    var p = REEL.filter(function (x) { return x.id === id; })[0];
+    v.src = urlFor(clips[id].blob);
+    $("reel-now").textContent = "Playing " + (k + 1) + " of " + order.length + ": " + p.title;
+    var pl = v.play && v.play(); if (pl && pl.catch) pl.catch(function () {});
+  }
+  function stopReel(done) {
+    playing = -1;
+    var v = $("reel-video"); try { v.pause(); } catch (_) {}
+    $("reel-now").textContent = done ? "That's your reel. " + order.length + " of " + REEL.length + " clips." : "";
+    $("reel-play").textContent = "\u25B6 Play my reel";
+  }
+  $("reel-video").addEventListener("ended", function () { if (playing >= 0) playAt(playing + 1); });
+  $("reel-play").addEventListener("click", function () {
+    if (!order.length) return;
+    show("reel-player", true);
+    $("reel-play").textContent = "\u21BB Play from the start";
+    playAt(0);
+    $("reel-player").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
+  function loadReel() {
+    if (!window.CqReel || !window.CqReel.available || !me.reelKey) {
+      $("reel-note").textContent = "This browser can't keep video clips. Try Chrome, Edge, Firefox or Safari, and make sure it isn't in private mode.";
+      renderReel();
+      return;
+    }
+    window.CqReel.list(me.reelKey).then(function (list) {
+      clips = {};
+      list.forEach(function (c) { if (c && c.blob) clips[c.part] = c; });
+      renderReel();
+    }).catch(function () {
+      $("reel-note").textContent = "We couldn't open the clips saved in this browser. If it's in private mode, clips can't be kept.";
+      renderReel();
+    });
+  }
+
+  // ---- 3. From your recruiter (as before) -------------------------------------
+  var body = $("prof-body"), pick = $("prof-pick");
+  function renderRecruiter(d) {
+    $("prof-from").textContent = [d.job_title ? "For " + d.job_title : "", d.company ? "with " + d.company : "", "saved " + niceDate(d.created_at)].filter(Boolean).join(", ");
+    var dl = $("prof-dl");
+    dl.href = "/api/account/documents/" + encodeURIComponent(d.id) + "/file";
+    dl.setAttribute("download", d.file_name || "Profile.pdf");
+    body.textContent = "";
+    body.appendChild(el("p", "small", "Loading your profile…"));
+    fetch("/api/account/documents/" + encodeURIComponent(d.id) + "/view", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        body.textContent = "";
+        if (j && j.view) {
+          var v = j.view;
+          if (v.headline) body.appendChild(el("p", "prof-headline", v.headline));
+          v.sections.forEach(function (s, i) {
+            var det = el("details", "lv-job prof-sec"); det.id = "prof-s" + i;
+            if (i < 2) det.open = true;
+            var sum = el("summary"); sum.appendChild(el("b", null, s.heading)); det.appendChild(sum);
+            s.paras.forEach(function (p) { det.appendChild(el("p", null, p)); });
+            if (s.items.length) { var ul = el("ul", "lv-dot"); s.items.forEach(function (x) { ul.appendChild(el("li", null, x)); }); det.appendChild(ul); }
+            body.appendChild(det);
+          });
+        } else {
+          // Saved before profiles came with a readable copy: show the PDF itself.
+          var f = el("iframe", "prof-pdf");
+          f.title = "Your profile";
+          f.src = "/api/account/documents/" + encodeURIComponent(d.id) + "/file?inline=1";
+          body.appendChild(f);
+          body.appendChild(el("p", "small", "If it doesn't show on your phone, press Download PDF."));
+        }
+      })
+      .catch(function () { body.textContent = ""; body.appendChild(el("p", "small", "We couldn't show it just now. Press Download PDF to read it.")); });
+  }
+  document.addEventListener("cq:docs", function (e) {
+    var profiles = (e.detail || []).filter(function (d) { return d.kind === "profile" && /pdf/.test(d.mime_type || ""); })
+      .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+    show("lv-recruiter", profiles.length > 0);
+    pick.textContent = "";
+    pick.classList.toggle("hidden", profiles.length < 2);
+    if (!profiles.length) return;
+    if (profiles.length > 1) profiles.forEach(function (d, i) {
+      var b = el("button", "btn btn-ghost small-btn", d.job_title || d.title || ("Profile " + (i + 1)));
+      b.type = "button"; b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+      b.addEventListener("click", function () { [].forEach.call(pick.children, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); renderRecruiter(d); });
+      pick.appendChild(b);
+    });
+    renderRecruiter(profiles[0]);
+  });
+
+  // ---- Start --------------------------------------------------------------------
+  var getJson = function (u) { return fetch(u, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+  getJson("/api/account/me").then(function (j) {
+    if (!j || !j.signedIn) return; // account.js sends them to sign in
+    me.name = j.name || ""; me.reelKey = j.reelKey || "";
+    loadReel();
+    return getJson("/api/profile-view").then(function (v) { renderCv(v || { empty: true }); renderReel(); });
+  });
+  window.addEventListener("pagehide", freeUrls);
+
+  // Deleting the account clears the clips on this device too.
+  document.addEventListener("cq:deleted", function () {
+    if (me.reelKey && window.CqReel) window.CqReel.clear(me.reelKey).catch(function () {});
+  });
+})();

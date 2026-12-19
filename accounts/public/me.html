@@ -19,6 +19,7 @@
 <style id="a11y-base">.skip{position:absolute;left:-9999px;top:8px;z-index:10000;background:#17191C;color:#fff;padding:12px 16px;border-radius:8px;font-weight:700;text-decoration:none}.skip:focus{left:8px}main p a:not(.btn):not([class*="btn"]),footer p a{text-decoration:underline}@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}</style>
 <link rel="stylesheet" href="/account/cq-menu.css?v=20261218">
 <script src="/account/cq-menu.js?v=20261201" defer></script>
+<link rel="stylesheet" href="/account/profile-live.css?v=20261219">
 <link rel="stylesheet" href="/css/cq-look.css?v=3">
 </head>
 <body data-page="me" class="fx fx-account lk lk-pink">
@@ -46,21 +47,70 @@
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
   <nav class="acct-tabs" id="acct-tabs" aria-label="Your account">
-    <button type="button" data-tab="profile" class="hidden">My profile</button>
+    <button type="button" data-tab="profile">My profile</button>
     <button type="button" data-tab="tools">Tools</button>
     <button type="button" data-tab="search">Job search</button>
     <button type="button" data-tab="docs">My documents</button>
     <button type="button" data-tab="settings">Settings</button>
   </nav>
 
-  <section class="card hidden" id="profile-card" data-tab="profile">
-    <div class="prof-head">
-      <div><h2>My profile</h2><p class="small" id="prof-from"></p></div>
-      <div class="row prof-acts"><a class="btn btn-ghost" id="prof-dl" download>Download PDF</a></div>
+  <section class="card lv" id="profile-card" data-tab="profile" aria-labelledby="lv-title">
+    <!-- My profile in the Live CV look, with the video highlights reel (Neil, 19 Dec 2026). Filled in by profile.js. -->
+    <div class="lv-hero">
+      <p class="lv-kick">My profile</p>
+      <h2 id="lv-title">Don't just read me. Meet&nbsp;me.</h2>
+      <p class="lv-hello" id="lv-hello">Loading your profile…</p>
+      <p class="lv-acts hidden" id="lv-start"><a class="lv-go" href="https://cv.the-common-people.com/cv-builder.html">Build my CV</a></p>
     </div>
-    <div class="row prof-pick hidden" id="prof-pick" role="group" aria-label="Choose a profile"></div>
-    <div id="prof-body"><p class="small">Loading your profile…</p></div>
-    <p class="small prof-note">This is the profile your recruiter wrote with you and you signed off. It's your copy to keep: it stays here until you delete it in My documents.</p>
+
+    <div class="lv-band" id="reel">
+      <h3>My video highlights reel</h3>
+      <p class="lv-sub">Four short clips, recorded one at a time. Together they're your 90 seconds: who you are, two stories from your work, and what you'd bring.</p>
+      <div class="lv-player hidden" id="reel-player">
+        <video id="reel-video" controls playsinline></video>
+        <p class="lv-now" id="reel-now" aria-live="polite"></p>
+      </div>
+      <ol class="lv-slots" id="reel-slots"></ol>
+      <p class="lv-acts">
+        <a class="lv-go" id="reel-record" href="/intro-video.html">Record my clips, step by step</a>
+        <button type="button" class="lv-ghost hidden" id="reel-play">&#9654; Play my reel</button>
+      </p>
+      <p class="lv-fine" id="reel-note">Your clips are saved in this browser, on this device only. We never see them and nothing is uploaded. Browsers can clear their storage, so press Save a copy on any clip you want to keep for good.</p>
+    </div>
+
+    <div class="lv-block hidden" id="lv-proof">
+      <h3>What I've done</h3>
+      <p class="lv-sub">Your proof, the way an employer sees it on your Live CV.</p>
+      <ul class="lv-cards" id="lv-cards"></ul>
+    </div>
+
+    <div class="lv-sun hidden" id="lv-values">
+      <h3>What I stand for</h3>
+      <ul class="lv-vals" id="lv-vals"></ul>
+    </div>
+
+    <div class="lv-block lv-white hidden" id="lv-work">
+      <h3>Where I've worked</h3>
+      <p class="lv-sub">Press a job to see what you did there.</p>
+      <div id="lv-jobs"></div>
+      <div class="lv-oth" id="lv-more"></div>
+    </div>
+
+    <div class="lv-block lv-white hidden" id="lv-recruiter">
+      <div class="prof-head">
+        <div><h3>From your recruiter</h3><p class="small" id="prof-from"></p></div>
+        <div class="row prof-acts"><a class="btn btn-ghost" id="prof-dl" download>Download PDF</a></div>
+      </div>
+      <div class="row prof-pick hidden" id="prof-pick" role="group" aria-label="Choose a profile"></div>
+      <div id="prof-body"><p class="small">Loading your profile…</p></div>
+      <p class="small prof-note">This is the profile your recruiter wrote with you and you signed off. It's your copy to keep: it stays here until you delete it in My documents.</p>
+    </div>
+
+    <div class="lv-band lv-end hidden" id="lv-end">
+      <h3>Keep it up to date</h3>
+      <p class="lv-sub">Everything on this page comes from the CV in your account. Change it there and this page changes too.</p>
+      <p class="lv-acts"><a class="lv-go" href="https://cv.the-common-people.com/cv-builder.html">Edit my CV</a> <a class="lv-ghost" href="https://cv.the-common-people.com/">Make a Live CV for a job</a></p>
+    </div>
   </section>
   <section class="card tools" id="tools" data-tab="tools">
     <h2>Your tools</h2>
@@ -268,12 +318,14 @@
 </main>
 <footer class="cqf cqf-short"><div class="cqf-in"><span>&copy; 2026 Comquat, from <a href="https://the-common-people.com">The Com'mon People</a>. Run by Comquat Ventures UK Ltd.</span>
 <nav aria-label="Help and policies"><a href="/privacy.html">Privacy notice</a><a href="https://cv.the-common-people.com/terms.html">Terms</a><a href="https://cv.the-common-people.com/safeguarding.html">Keeping you safe</a><a href="https://cv.the-common-people.com/safeguarding.html#report">Report a concern</a><a href="https://the-common-people.com/accessibility">Accessibility</a><a href="https://cal.com/the-common-people.com/interviewcoaching">Book a coaching call</a></nav></div></footer>
-<script src="/account/account.js?v=20261123-tabs" defer></script>
+<script src="/account/account.js?v=20261219" defer></script>
 <script src="/account/jobhunt.js?v=20261123" defer></script>
 <script src="/account/careerfile.js?v=20261216" defer></script>
 <script src="/account/livelinks.js?v=20261217" defer></script>
 <script src="/easyread.js?v=20261218" defer></script>
-<script src="/account/tabs.js?v=20261123" defer></script>
+<script src="/js/reel-store.js?v=20261219" defer></script>
+<script src="/account/profile.js?v=20261219" defer></script>
+<script src="/account/tabs.js?v=20261219" defer></script>
 <script src="/account/twostep.js?v=20261123" defer></script>
 <script src="/account/mobile-nav.js?v=20261125" defer></script>
 <script src="/voice.js?v=20261127b" defer></script>

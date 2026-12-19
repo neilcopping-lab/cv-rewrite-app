@@ -24,6 +24,7 @@
 //   RESEND_API_KEY + RESEND_TOPIC_* (see resendTopics.js)
 
 const path = require("path");
+const crypto = require("crypto");
 const express = require("express");
 const { createServerClient, parseCookieHeader, serialize } = require("@supabase/ssr");
 const welcomeBag = require("./welcomeBag");
@@ -296,6 +297,10 @@ function mountAccounts(app, opts = {}) {
       profileExtras: await photo.stateFor(adminClient(), req.user.id).catch(() => null),
       aiLevel: req.user.aiLevel,
       aiNudgeSeen: req.user.aiNudgeSeen,
+      // Labels this account's video clips in the browser's own storage, so two
+      // people sharing a computer never see each other's highlights reel.
+      // The clips themselves never come to us (public/js/reel-store.js).
+      reelKey: crypto.createHash("sha256").update("reel:" + req.user.id).digest("hex").slice(0, 24),
     });
   });
 

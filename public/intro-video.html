@@ -1,0 +1,84 @@
+<!doctype html><html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record your intro, one clip at a time | Comquat</title>
+<link rel="manifest" href="/manifest-jobseekers.webmanifest">
+<meta name="theme-color" content="#FF5C93">
+<meta name="apple-mobile-web-app-title" content="Comquat Jobs">
+<link rel="apple-touch-icon" href="/img/js-apple-touch.png">
+<meta name="description" content="Record your intro video in four short clips, with tips for each one. Your clips stay on your device.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/img/comquat-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/account/account.css?v=20261127-nav">
+<link rel="stylesheet" href="/account/fresh.css?v=20261127d">
+<style id="a11y-base">.skip{position:absolute;left:-9999px;top:8px;z-index:10000;background:#17191C;color:#fff;padding:12px 16px;border-radius:8px;font-weight:700;text-decoration:none}.skip:focus{left:8px}main p a:not(.btn):not([class*="btn"]),footer p a{text-decoration:underline}@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}</style>
+<link rel="stylesheet" href="/account/cq-menu.css?v=20261218">
+<script src="/account/cq-menu.js?v=20261201" defer></script>
+<link rel="stylesheet" href="/css/intro-video.css?v=20261219">
+<script defer data-site-id="88bb72ef-58ce-4e73-a307-471e35e35b1b" data-api="https://savri.io" src="https://savri.io/script.js"></script>
+<link rel="stylesheet" href="/css/cq-look.css?v=3">
+</head>
+<body class="fx fx-account lk lk-red iv-page">
+<a class="skip" href="#main">Skip to main content</a>
+<div class="cp-strip"><a href="https://the-common-people.com">Comquat is part of <b>The Com'mon People</b> <span aria-hidden="true">&rarr;</span></a></div><header class="cqh" data-side="seekers"><div class="cqh-in">
+<a class="cqh-brand" href="https://comquat-talent.com/"><img src="/img/comquat-logo.svg" alt="Comquat" width="150" height="38"></a>
+<button class="cqh-burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="cqh-menu"><span></span><span></span><span></span></button>
+<nav class="cqh-menu" id="cqh-menu" aria-label="Comquat">
+<a href="https://comquat-talent.com/" aria-current="page">For job seekers</a>
+<a href="https://recruiters.the-common-people.com/">For recruiters</a>
+<a href="https://comquatsales.com/">For BD teams</a>
+<a href="https://comquatsales.com/education">For education <span class="cqh-soon">Soon</span></a>
+<a href="https://the-common-people.com">The Com'mon People</a>
+<a class="cqh-signin" href="https://cv.the-common-people.com/account/" data-account-link>Sign in</a>
+</nav></div></header>
+
+<section class="fx-hero fx-hero-sm" aria-label="Introduction"><div class="fx-hero-in">
+  <h1>Record your intro, one clip at a time.</h1>
+  <p class="lede">Four short clips instead of one big performance. Get one right, keep it, move on. Together they make your highlights reel.</p>
+</div></section>
+
+<main id="main" class="wide">
+  <nav class="iv-steps" id="iv-steps" aria-label="Your steps"></nav>
+  <p class="msg" id="iv-msg" role="status" aria-live="polite"></p>
+
+  <div class="iv-grid">
+    <section class="panel iv-coach" id="iv-coach" aria-live="polite" tabindex="-1"><p>Loading…</p></section>
+
+    <section class="panel iv-cam" id="iv-cam" aria-label="Your camera">
+      <div class="iv-stage" id="iv-stage">
+        <video id="iv-live" class="hidden" autoplay muted playsinline></video>
+        <div class="iv-frame hidden" id="iv-frame" aria-hidden="true"><i class="iv-eye"></i><span>Eyes about here</span></div>
+        <div class="iv-prompter hidden" id="iv-prompter" aria-live="off"></div>
+        <div class="iv-count hidden" id="iv-count" aria-live="assertive"></div>
+        <video id="iv-play" class="hidden" controls playsinline></video>
+        <p class="iv-off" id="iv-off">Your camera is off.</p>
+      </div>
+      <div class="iv-timer hidden" id="iv-timer">
+        <div class="iv-bar" aria-hidden="true"><div class="iv-fill" id="iv-fill"></div><i id="iv-min"></i><i id="iv-max"></i></div>
+        <p class="iv-clock"><b id="iv-clock">0:00</b> <span id="iv-now" aria-live="polite"></span></p>
+      </div>
+      <p class="iv-acts">
+        <button type="button" class="btn btn-primary" id="iv-cam-on">Turn on my camera</button>
+        <button type="button" class="btn btn-primary hidden" id="iv-rec">&#9679; Record</button>
+        <button type="button" class="btn btn-primary hidden" id="iv-keep">Keep this clip</button>
+        <button type="button" class="btn btn-ghost hidden" id="iv-again">Try again</button>
+        <a class="linkbtn hidden" id="iv-dl" download>Save a copy to my device</a>
+      </p>
+      <label class="check iv-peek hidden" id="iv-peek"><input type="checkbox" id="iv-peek-on"> <span>Show my notes while I record. They're never in the video.</span></label>
+      <p class="small" id="iv-cam-msg" aria-live="polite"></p>
+      <p class="small iv-private">Your clips stay on this device. We never see them and nothing is uploaded. <button type="button" class="linkbtn hidden" id="iv-cam-off">Turn camera off</button></p>
+    </section>
+  </div>
+</main>
+<footer class="cqf cqf-short"><div class="cqf-in"><span>&copy; 2026 Comquat, from <a href="https://the-common-people.com">The Com'mon People</a>. Run by Comquat Ventures UK Ltd.</span>
+<nav aria-label="Help and policies"><a href="/privacy.html">Privacy notice</a><a href="https://cv.the-common-people.com/terms.html">Terms</a><a href="https://cv.the-common-people.com/safeguarding.html">Keeping you safe</a><a href="https://cv.the-common-people.com/safeguarding.html#report">Report a concern</a><a href="https://the-common-people.com/accessibility">Accessibility</a><a href="https://cal.com/the-common-people.com/interviewcoaching">Book a coaching call</a></nav></div></footer>
+
+
+<script src="/js/reel-store.js?v=20261219" defer></script>
+<script src="/js/intro-video.js?v=20261219" defer></script>
+<script src="/account/mobile-nav.js?v=20261125" defer></script>
+<script src="/easyread.js?v=20261218" defer></script>
+<script src="/js/cq-app.js?v=5" defer></script>
+</body></html>

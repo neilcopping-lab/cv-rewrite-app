@@ -48,7 +48,7 @@ def short(): return f'''<footer class="cqf cqf-short"><div class="cqf-in"><span>
 def prep_in(p): return f"{CV}/account/?next=https%3A%2F%2Fprep.the-common-people.com%2F{p}"
 A, P = "accounts/public/", "public/"
 PAGES = [(HERE, P + f + ".html", full, {}) for f in ("index", "cv-builder", "options", "pitch-video", "find-a-job")] \
-  + [(HERE, P + f + ".html", short, {}) for f in ("app", "master", "options-app", "privacy", "terms", "safeguarding", "jobseekers", "job-finder")] \
+  + [(HERE, P + f + ".html", short, {}) for f in ("app", "master", "options-app", "privacy", "terms", "safeguarding", "jobseekers", "job-finder", "intro-video")] \
   + [(HERE, A + "index.html", short, {}), (HERE, A + "reset.html", short, {}), (HERE, A + "save-profile.html", short, {}), (HERE, A + "me.html", short, {"out": True})] \
   + [(PREP, P + "index.html", full, {"signin": prep_in("app.html")}), (PREP, P + "app.html", short, {"signin": prep_in("app.html")}), (PREP, P + "privacy.html", short, {"signin": prep_in("app.html")})]
 

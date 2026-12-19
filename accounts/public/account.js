@@ -451,6 +451,8 @@
     });
     onSubmit("form-delete", function (form, fd) {
       return post("/api/account/delete", { confirm: fd.get("confirm") }).then(function (j) {
+        // The video clips on this device go too (profile.js).
+        try { document.dispatchEvent(new CustomEvent("cq:deleted")); } catch (_) {}
         document.querySelector("main").innerHTML =
           '<h1>Account deleted</h1><p class="lede"></p><p><a class="btn btn-primary" href="https://the-common-people.com/">Back to The Com\'mon People</a></p>';
         document.querySelector("main .lede").textContent = j.message;

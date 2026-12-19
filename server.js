@@ -1546,6 +1546,19 @@ app.get("/api/master", async (req, res) => {
   } catch (e) { masterFail(res, e, "load"); }
 });
 
+// My profile on the account page, in the Live CV look (lib/profileLive.js).
+// Built from the CV in their account; nothing new is written.
+const profileLive = require("./lib/profileLive");
+app.get("/api/profile-view", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  try {
+    const m = await loadMaster(req);
+    res.set("Cache-Control", "no-store");
+    if (!m || !masterCv.hasContent(m.cv)) return res.json(profileLive.view({}));
+    res.json(profileLive.view(sanitizeForOutput(masterCv.forStandout(m.cv))));
+  } catch (e) { masterFail(res, e, "load"); }
+});
+
 app.post("/api/master", async (req, res) => {
   if (!needAccount(req, res)) return;
   if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });

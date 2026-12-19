@@ -1,0 +1,62 @@
+/* The guided intro video (19 Dec 2026). Pitch video red, in the one Comquat look
+   (cq-look.css). Calm: one step on screen at a time, nothing moves unless the
+   person presses something, and the countdown is plain numbers. */
+html body.lk.lk.lk.iv-page main{max-width:var(--w);margin:0 auto;padding:22px var(--pad) 60px}
+.iv-page .hidden{display:none!important}
+.iv-steps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+html body.lk.lk.lk .iv-step{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px "DM Sans",system-ui,sans-serif;color:var(--ink);cursor:pointer}
+html body.lk.lk.lk .iv-step.done{border-color:var(--deep);color:var(--deep)}
+html body.lk.lk.lk .iv-step.done:after{content:" \2713"}
+html body.lk.lk.lk .iv-step.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.iv-page .msg:empty{display:none}
+.iv-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.iv-coach:focus{outline:none}
+html body.lk.lk.lk .iv-coach:is(:focus,:focus-visible){outline:none!important;box-shadow:none!important;border-color:transparent!important}
+.iv-grid.is-done{grid-template-columns:minmax(0,760px)}
+html body.lk.lk.lk main .iv-coach h2{font-size:clamp(28px,3.6vw,40px)!important;line-height:1.05!important;margin:0 0 12px!important}
+html body.lk.lk.lk main .iv-coach h3{font-size:21px!important;margin:20px 0 8px!important}
+.iv-kick{font-weight:700;color:var(--deep);margin:0 0 6px}
+.iv-tips{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}
+.iv-tips li{display:grid;grid-template-columns:90px 1fr;gap:12px;padding:12px 0;border-top:2px solid var(--line)}
+.iv-tips b{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:19px}
+.iv-pl p{margin:0 0 10px}
+.iv-notes{margin:0 0 12px;padding:14px 18px 14px 34px;background:var(--pale);border-radius:14px}
+.iv-notes li{margin:4px 0}
+.iv-notes.eg{color:var(--soft);font-style:italic}
+.iv-how{font-weight:600}
+.iv-have{background:var(--pale);padding:10px 14px;border-radius:12px}
+.iv-next{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.iv-reel,.iv-safe{list-style:none;margin:0 0 10px;padding:0}
+.iv-reel li{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:2px solid var(--line)}
+.iv-reel li span{color:var(--soft);font-size:15px}
+.iv-reel li.done span{color:var(--deep);font-weight:700}
+.iv-safe li{padding:8px 0 8px 28px;position:relative}
+.iv-safe li:before{content:"\2610";position:absolute;left:0;top:6px;font-size:19px;color:var(--deep)}
+
+/* the camera */
+.iv-stage{position:relative;background:#17191C;border-radius:16px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.iv-stage video{width:100%;height:100%;object-fit:cover;display:block}
+#iv-live{transform:scaleX(-1)} /* like a mirror while you line yourself up; the clip itself isn't flipped */
+#iv-play{object-fit:contain;background:#000}
+.iv-off{color:#fff;opacity:.8;margin:0}
+.iv-frame{position:absolute;inset:0;pointer-events:none}
+.iv-frame:before,.iv-frame:after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
+.iv-frame:before{left:33.3%}.iv-frame:after{left:66.6%}
+.iv-eye{position:absolute;left:0;right:0;top:33.3%;height:2px;background:rgba(255,255,255,.8)}
+.iv-frame span{position:absolute;left:12px;top:calc(33.3% - 30px);color:#fff;font-weight:700;font-size:14px;background:rgba(23,25,28,.6);padding:2px 8px;border-radius:6px}
+.iv-prompter{position:absolute;left:0;right:0;top:0;padding:12px 16px;background:rgba(23,25,28,.72);color:#fff;font-size:17px;line-height:1.35}
+.iv-prompter p{margin:2px 0;color:#fff}
+.iv-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 120px/1 "Bricolage Grotesque","DM Sans",sans-serif;color:#fff;background:rgba(23,25,28,.45)}
+.iv-timer{margin-top:12px}
+.iv-bar{position:relative;height:12px;background:var(--pale);border-radius:999px;overflow:hidden}
+.iv-fill{height:100%;width:0;background:var(--soft);border-radius:999px}
+.iv-fill.ok{background:#1F6B45}.iv-fill.over{background:var(--deep)}
+.iv-bar i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.iv-clock{margin:8px 0 0}
+.iv-clock b{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:24px;margin-right:8px}
+.iv-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 8px}
+.iv-peek{margin:6px 0}
+.iv-private{margin-top:10px;color:var(--soft)}
+@media (max-width:900px){.iv-grid{grid-template-columns:1fr}.iv-cam{order:-1}}
+@media (max-width:640px){.iv-steps{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}html body.lk.lk.lk .iv-step{white-space:nowrap;flex:none}}
+@media (max-width:520px){.iv-tips li{grid-template-columns:1fr;gap:2px}.iv-reel li{grid-template-columns:1fr auto}.iv-reel li span{grid-column:1}}
