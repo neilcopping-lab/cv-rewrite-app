@@ -73,6 +73,37 @@
     show("lv-end", true);
   }
 
+  // ---- 1b. The registration profile (lib/registration.js) -------------------------
+  function renderReg(r) {
+    r = r || {}; var body = $("reg-body"); body.textContent = "";
+    var go = $("reg-go"), st = $("reg-status");
+    if (!r.profile) {
+      go.textContent = r.started ? "Carry on with my registration interview" : "Start my registration interview";
+      go.href = "/registration.html"; st.textContent = r.started ? "Started, not finished yet." : "";
+      show("reg-intro", true); return;
+    }
+    show("reg-intro", false);
+    var p = r.profile;
+    go.textContent = "Change my profile"; go.href = "/registration.html?edit=1";
+    st.textContent = r.checked ? "Checked by you" + (r.checkedAt ? " on " + niceDate(r.checkedAt) : "") + "." : "Draft: not checked by you yet. Press Change my profile to check it.";
+    if (p.headline) body.appendChild(el("p", "prof-headline", p.headline));
+    if (p.about) body.appendChild(el("p", "lv-sub", p.about));
+    if ((p.strengths || []).length) {
+      var ul = el("ul", "lv-cards lv-cards-reg");
+      p.strengths.forEach(function (s) { var li = el("li"); li.appendChild(el("b", null, s.skill)); if (s.proof) li.appendChild(el("p", null, s.proof)); ul.appendChild(li); });
+      body.appendChild(ul);
+    }
+    var lf = p.lookingFor || {}, rows = [["roles", "The job I want"], ["where", "Where"], ["hours", "Hours"], ["start", "When I can start"], ["pay", "Pay (only you see this)"]].filter(function (x) { return lf[x[0]]; });
+    var more = [["Something I'm proud of", p.proud], ["What people say about me", p.people], ["What matters to me at work", (p.values || []).join(", ")], ["What I'd like to learn", (p.learn || []).join(", ")]].filter(function (x) { return x[1]; });
+    if (rows.length || more.length) {
+      var grid = el("div", "lv-oth");
+      if (rows.length) { var box = el("div"); box.appendChild(el("h4", null, "What I'm looking for")); var dl = el("ul", "lv-dot"); rows.forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, x[1] + ": ")); li.appendChild(document.createTextNode(lf[x[0]])); dl.appendChild(li); }); box.appendChild(dl); grid.appendChild(box); }
+      more.forEach(function (x) { var box = el("div"); box.appendChild(el("h4", null, x[0])); box.appendChild(el("p", null, x[1])); grid.appendChild(box); });
+      body.appendChild(grid);
+    }
+    if (p.byAi) body.appendChild(el("p", "small lv-ai", "Written with AI from your own answers. AI can make mistakes, so please check we haven't told a lie on any of your documents."));
+  }
+
   // ---- 2. The video highlights reel ------------------------------------------
   // A clip can be on this device (CqReel), in the account (only if they pressed
   // Save to my account), or both. The reel shows whichever there is, this
@@ -255,7 +286,12 @@
     if (!j || !j.signedIn) return; // account.js sends them to sign in
     me.name = j.name || ""; me.reelKey = j.reelKey || "";
     loadReel();
-    return getJson("/api/profile-view").then(function (v) { renderCv(v || { empty: true }); renderReel(); });
+    return getJson("/api/profile-view").then(function (v) {
+      v = v || { empty: true };
+      // No CV yet but a registration profile: their own words say hello.
+      if (v.empty && v.registration && v.registration.profile && v.registration.profile.about) { v = { empty: false, first: "", lead: v.registration.profile.about, registration: v.registration, cards: [], jobs: [], more: [], values: [], reel: v.reel }; }
+      renderCv(v); renderReg(v.registration); renderReel();
+    });
   });
   window.addEventListener("pagehide", freeUrls);
 

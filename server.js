@@ -1552,12 +1552,95 @@ const profileLive = require("./lib/profileLive");
 app.get("/api/profile-view", async (req, res) => {
   if (!needAccount(req, res)) return;
   try {
-    const m = await loadMaster(req);
+    const [m, reg] = await Promise.all([loadMaster(req), loadReg(req).catch(() => null)]);
     res.set("Cache-Control", "no-store");
-    if (!m || !masterCv.hasContent(m.cv)) return res.json(profileLive.view({}));
-    res.json(profileLive.view(sanitizeForOutput(masterCv.forStandout(m.cv))));
+    const v = !m || !masterCv.hasContent(m.cv) ? profileLive.view({}) : profileLive.view(sanitizeForOutput(masterCv.forStandout(m.cv)));
+    // Their registration profile, with whether they've checked it (draft until they have).
+    v.registration = reg && reg.profile ? { profile: reg.profile, checked: reg.checked, checkedAt: reg.checkedAt, started: true }
+      : { started: !!(reg && Object.keys(reg.answers || {}).length) };
+    res.json(v);
   } catch (e) { masterFail(res, e, "load"); }
 });
+
+// The registration interview (lib/registration.js). Kept in the person's own
+// private folder as registration.json, so deleting the account deletes it.
+// Only the story answers ever reach the AI, with their details hidden.
+const registration = require("./lib/registration");
+const REG_BUCKET = "documents";
+const regPath = (req) => `${req.user.id}/registration.json`;
+async function loadReg(req) {
+  const { data, error } = await req.sb.storage.from(REG_BUCKET).download(regPath(req));
+  if (error || !data) return null;
+  try { return registration.normalise(JSON.parse(await data.text())); } catch (_) { return null; }
+}
+async function saveReg(req, state) {
+  const body = Buffer.from(JSON.stringify(state));
+  await req.sb.storage.from(REG_BUCKET).remove([regPath(req)]).catch(() => {});
+  const { error } = await req.sb.storage.from(REG_BUCKET).upload(regPath(req), body, { contentType: "text/plain", upsert: true });
+  if (error) throw new Error(error.message);
+}
+// Like masterShield, plus the name on their account, which may not be on a CV yet.
+async function regShield(req, texts, fn) {
+  let h = {}, name = "";
+  try { const m = await loadMaster(req); h = (m && m.cv.header) || {}; } catch (_) { /* shield what we can */ }
+  try { const { data } = await req.sb.from("profiles").select("full_name").eq("id", req.user.id).maybeSingle(); name = (data && data.full_name) || ""; } catch (_) { /* shield what we can */ }
+  const c = h.contacts || {};
+  return identityShield.run(() => ({
+    texts: (texts || []).filter(Boolean),
+    names: [h.name, name].filter(Boolean),
+    emails: [c.email, req.user && req.user.email].filter(Boolean),
+    phones: [c.phone].filter(Boolean),
+    links: [h.linkedin, h.portfolio, h.introVideo].filter(Boolean),
+  }), fn);
+}
+app.get("/api/registration", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json({ questions: registration.QUESTIONS, state: await loadReg(req), aiLevel: aiLevel.levelOf(req), writeUp: aiHasKey() });
+  } catch (e) { masterFail(res, e, "load"); }
+});
+app.post("/api/registration", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  try {
+    const state = registration.normalise(req.body && req.body.state);
+    if (state.checked && !(req.body.state && req.body.state.checkedAt)) state.checkedAt = new Date().toISOString();
+    await saveReg(req, state);
+    res.json({ ok: true, state });
+  } catch (e) { masterFail(res, e, "save"); }
+});
+app.post("/api/registration/write", async (req, res) => {
+  if (!needAccount(req, res)) return;
+  if (!aiLevel.gate(req, res, "core", "", GUIDE_CV)) return;
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  if (!aiHasKey()) return res.status(503).json({ error: "The AI isn't available just now. You can still answer the questions and write your profile yourself." });
+  if (!writeAllowed(req.user.id)) return res.status(429).json({ error: "You've done a lot today. Have a go at writing it yourself, and try again tomorrow." });
+  const b = req.body || {};
+  const run = (texts, work) => new Promise((resolve, reject) => { regShield(req, texts, () => work().then(resolve, reject)); });
+  try {
+    if (b.task === "followup") {
+      // Story questions only: practical answers (pay, where, hours) never go to the AI.
+      const q = registration.QUESTIONS.find((x) => x.id === String(b.questionId || ""));
+      if (!q || q.kind !== "story") return res.json({ ok: true, heard: [], followUp: "" });
+      const answer = String(b.answer || "").slice(0, 2500);
+      const out = await run([answer], () => masterWriter.followUp({ question: q.q, answer, journey: "", context: "This is a registration interview with a recruitment service." }));
+      return res.json({ ok: true, ...out });
+    }
+    if (b.task === "draft") {
+      const state = await loadReg(req);
+      if (!state) return res.status(400).json({ error: "Answer a few of the questions first, then we can write your profile." });
+      const out = await run([registration.storyText(state)], () => registration.draft(state));
+      return res.json({ ok: true, profile: out });
+    }
+    res.status(400).json({ error: "Unknown request." });
+  } catch (e) {
+    if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message });
+    console.error("[registration] write:", e.message);
+    res.status(502).json({ error: e.status === 502 ? e.message : "We couldn't do that just now. Please try again in a moment." });
+  }
+});
+app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
 
 app.post("/api/master", async (req, res) => {
   if (!needAccount(req, res)) return;

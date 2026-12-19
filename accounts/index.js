@@ -488,6 +488,9 @@ function mountAccounts(app, opts = {}) {
       stories: await req.sb.from("stories").select("*").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
       // Your career file (empty until it's switched on).
       career_file: await req.sb.from("career_files").select("data, updated_at").eq("user_id", req.user.id).then((r) => (r.data && r.data[0]) || null, () => null),
+      // The registration interview: answers and profile (lib/registration.js).
+      registration_interview: await req.sb.storage.from("documents").download(`${req.user.id}/registration.json`)
+        .then((r) => (r.data ? r.data.text().then((t) => { try { return JSON.parse(t); } catch (_) { return null; } }) : null), () => null),
       // Private links to a Live CV, with the copy of the CV each one shows.
       private_links: await req.sb.from("live_links").select("id, title, source, data, phone, photo, created_at, updated_at, expires_at").eq("user_id", req.user.id).then((r) => r.data || [], () => []),
       saved_documents: docs.map((d) => ({

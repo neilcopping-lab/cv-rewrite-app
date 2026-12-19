@@ -100,3 +100,10 @@ html body.lk.lk.lk main #profile-card.lv .lv-up{color:var(--lv-go)}
 #profile-card.lv .lv-up[disabled]{opacity:.6;cursor:wait;text-decoration:none}
 #profile-card.lv #reel-msg:empty{display:none}
 #profile-card.lv #reel-msg{font-weight:700;color:var(--lv-sun)}
+/* the registration profile (19 Dec 2026) */
+html body.lk.lk.lk main #profile-card.lv a.lv-go.lv-ink{background:var(--lv-ink)!important;color:#fff!important}
+#profile-card.lv .lv-cards-reg{margin:6px 0 4px}
+#profile-card.lv .lv-cards-reg li{background:var(--lv-bg);grid-column:span 3}
+#profile-card.lv .lv-oth p{margin:0;font-size:17px}
+#profile-card.lv .lv-ai{margin-top:18px;opacity:.85}
+@media (max-width:780px){#profile-card.lv .lv-cards-reg li{grid-column:span 6}}
