@@ -1872,6 +1872,34 @@ app.post("/api/my-cv/delete", async (req, res) => {
   res.json({ ok: true, has: false, message: "Your CV is removed." });
 });
 
+// ─── Ask Comquat (Neil, 20 Dec 2026) ────────────────────────────────────────
+// Help using the tools, on every job seeker page. Full help and Essentials
+// only; with Off the page shows the written guide and this is never called.
+const askComquat = require("./lib/askComquat");
+const askSeen = new Map(); // ip -> [times], last hour
+app.get("/api/ask-comquat/guide", (req, res) => {
+  res.set("Cache-Control", "public, max-age=600");
+  res.json({ guide: askComquat.GUIDE.map(([topic, q, a]) => ({ topic, q, a })) });
+});
+app.post("/api/ask-comquat", async (req, res) => {
+  if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
+  if (!aiLevel.gate(req, res, "core", "Ask Comquat")) return;
+  const ip = req.ip || "?", now = Date.now();
+  const times = (askSeen.get(ip) || []).filter((t) => now - t < 3600e3);
+  if (times.length >= 40) return res.status(429).json({ error: "That's a lot of questions for one hour. Have a look at the written answers, or try again a bit later." });
+  times.push(now); askSeen.set(ip, times);
+  if (askSeen.size > 5000) askSeen.clear();
+  if (!aiHasKey()) return res.status(503).json({ error: "Ask Comquat is resting just now. The written answers below should help." });
+  try {
+    const reply = await askComquat.answer({ question: req.body.question, history: req.body.history, page: req.body.page });
+    res.json({ ok: true, reply });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error("[ask-comquat]", e.message);
+    res.status(500).json({ error: "Sorry, I couldn't answer just now. Try again in a minute, or have a look at the written answers." });
+  }
+});
+
 // Everything in their account that can build a profile, labelled and dated.
 const accountDocs = require("./accounts/documents");
 async function profileSources(req) {

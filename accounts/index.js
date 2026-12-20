@@ -218,7 +218,7 @@ function mountAccounts(app, opts = {}) {
       if (data && data.user && await mfa.pending(req.sb, data.user)) req.mfaPending = { id: data.user.id, email: data.user.email };
       else if (data && data.user) {
         const meta = data.user.user_metadata || {};
-        req.user = { id: data.user.id, email: data.user.email, aiLevel: aiLevel.clean(meta.ai_level), aiNudgeSeen: Boolean(meta.ai_nudge_seen), welcomeBag: meta.welcome_bag || null };
+        req.user = { id: data.user.id, email: data.user.email, aiLevel: aiLevel.clean(meta.ai_level), aiNudgeSeen: Boolean(meta.ai_nudge_seen), aiCardOff: Boolean(meta.ai_card_off), welcomeBag: meta.welcome_bag || null };
         inactive.touch(adminClient(), req.user.id); // once a day at most
       }
     } catch (_) { /* treat as signed out */ }
@@ -301,6 +301,7 @@ function mountAccounts(app, opts = {}) {
       profileExtras: await photo.stateFor(adminClient(), req.user.id).catch(() => null),
       aiLevel: req.user.aiLevel,
       aiNudgeSeen: req.user.aiNudgeSeen,
+      aiCardOff: req.user.aiCardOff,
       // Labels this account's video clips in the browser's own storage, so two
       // people sharing a computer never see each other's highlights reel.
       // Clips only come to us if they press Save to my account (accounts/clips.js).
@@ -316,6 +317,15 @@ function mountAccounts(app, opts = {}) {
     const { error } = await req.sb.auth.updateUser({ data: { ai_level: level } });
     if (error) return res.status(400).json({ error: friendly(error) });
     res.json({ ok: true, aiLevel: level });
+  });
+
+  // "Don't ask me again" on the AI choice card at the start of each tool
+  // (Neil, 20 Dec 2026). Kept on the account so it follows them to every device.
+  api.post("/ai-card", writeLimit, requireJson, needUser, async (req, res) => {
+    const off = (req.body || {}).off === true;
+    const { error } = await req.sb.auth.updateUser({ data: { ai_card_off: off } });
+    if (error) return res.status(400).json({ error: friendly(error) });
+    res.json({ ok: true, aiCardOff: off });
   });
 
   // The one-time "want a bit more help?" note after their first CV.
