@@ -1824,11 +1824,15 @@ app.post("/api/my-cv", (req, res, next) => (needAccount(req, res) ? next() : nul
     if (!ext) { drop(); return res.status(400).json({ error: "Please use a Word (.docx) or PDF file." }); }
     // Reading the file is its own step, so a file we can't read says so,
     // instead of the vague "couldn't save" message (Neil, 20 Dec 2026).
+    // Take a copy of the file first: reading its words deletes the upload
+    // from disk straight away (our no-retention rule), so it must be in
+    // memory before that happens. (Found 20 Dec 2026: ENOENT on save.)
+    const buf = fs.readFileSync(f.path);
     let text = "";
     try { text = String(await extract.fromFile(f.path, f.mimetype, f.originalname) || "").trim(); }
     catch (e) { drop(); console.error("[my-cv] read:", e.message); return res.status(400).json({ error: "We couldn't read that file. Try saving it again as a Word (.docx) or PDF and adding it again." }); }
     if (text.split(/\s+/).length < 50) { drop(); return res.status(400).json({ error: "We couldn't read enough words from that file. If it's a scanned PDF, try the Word version instead." }); }
-    const buf = fs.readFileSync(f.path); drop();
+    drop();
     const meta = { fileName: String(f.originalname || `my-cv.${ext}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120), ext, addedAt: new Date().toISOString() };
     const files = [[myCvPath(req, ext), buf, MYCV_EXT[ext]], [myCvPath(req, "txt"), Buffer.from(text.slice(0, 60000)), "text/plain"], [myCvPath(req, "json"), Buffer.from(JSON.stringify(meta)), "text/plain"]];
     const other = myCvPath(req, ext === "pdf" ? "docx" : "pdf");
