@@ -6,6 +6,15 @@
   var params = new URLSearchParams(location.search);
   var next = params.get("next") || "";
 
+  // My profile is the first stop after signing in (Neil, 20 Dec 2026). The
+  // account page remembers the last section opened in this tab, so forget it
+  // before landing there, and the page opens on My profile.
+  function land(url, replace) {
+    url = url || "/account/me.html";
+    if (/\/account\/me(\.html)?(?:[?#]|$)/.test(url)) { try { sessionStorage.removeItem("cq-acct-tab"); } catch (_) {} }
+    if (replace) location.replace(url); else location.assign(url);
+  }
+
   function say(text, ok) {
     if (!msg) return;
     msg.textContent = text || "";
@@ -77,20 +86,20 @@
     if (params.get("mfa") === "1") askCode();
     onSubmit("form-mfa", function (form, fd) {
       return post("/api/account/mfa/verify", { code: fd.get("code"), next: next })
-        .then(function (j) { location.assign(j.next || next || "/account/me.html"); });
+        .then(function (j) { land(j.next || next); });
     });
     if (params.get("error") === "link") say("That link has expired or has already been used. Please ask for a new one below.", false);
 
     // Already signed in? Go straight on.
     fetch("/api/account/me", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.signedIn) location.replace(next || "/account/me.html");
+      if (j && j.signedIn) land(next, true);
       else if (j && j.mfaNeeded) askCode();
       if (j && j.accountsOn === false) say("Accounts are being switched on. Please check back very soon.", false);
     }).catch(function () {});
 
     onSubmit("form-login", function (form, fd) {
       return post("/api/account/login", { email: fd.get("email"), password: fd.get("password"), next: next })
-        .then(function (j) { if (j.mfa) { askCode(); return; } location.assign(j.next || "/account/me.html"); });
+        .then(function (j) { if (j.mfa) { askCode(); return; } land(j.next); });
     });
     onSubmit("form-link", function (form, fd) {
       return post("/api/account/email-link", { email: fd.get("email"), next: next })
