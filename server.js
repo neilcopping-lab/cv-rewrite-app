@@ -1822,14 +1822,35 @@ app.post("/api/my-cv", (req, res, next) => (needAccount(req, res) ? next() : nul
     if (!f) return res.status(400).json({ error: "Please choose your CV file." });
     const ext = /\.pdf$/i.test(f.originalname) ? "pdf" : /\.docx$/i.test(f.originalname) ? "docx" : "";
     if (!ext) { drop(); return res.status(400).json({ error: "Please use a Word (.docx) or PDF file." }); }
-    const text = String(await extract.fromFile(f.path, f.mimetype, f.originalname) || "").trim();
+    // Reading the file is its own step, so a file we can't read says so,
+    // instead of the vague "couldn't save" message (Neil, 20 Dec 2026).
+    let text = "";
+    try { text = String(await extract.fromFile(f.path, f.mimetype, f.originalname) || "").trim(); }
+    catch (e) { drop(); console.error("[my-cv] read:", e.message); return res.status(400).json({ error: "We couldn't read that file. Try saving it again as a Word (.docx) or PDF and adding it again." }); }
     if (text.split(/\s+/).length < 50) { drop(); return res.status(400).json({ error: "We couldn't read enough words from that file. If it's a scanned PDF, try the Word version instead." }); }
-    const bucket = req.sb.storage.from(REG_BUCKET), buf = fs.readFileSync(f.path); drop();
-    await bucket.remove([myCvPath(req, "pdf"), myCvPath(req, "docx"), myCvPath(req, "txt"), myCvPath(req, "json")]).catch(() => {});
+    const buf = fs.readFileSync(f.path); drop();
     const meta = { fileName: String(f.originalname || `my-cv.${ext}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120), ext, addedAt: new Date().toISOString() };
-    for (const [path, body, type] of [[myCvPath(req, ext), buf, MYCV_EXT[ext]], [myCvPath(req, "txt"), Buffer.from(text.slice(0, 60000)), "text/plain"], [myCvPath(req, "json"), Buffer.from(JSON.stringify(meta)), "text/plain"]]) {
-      const { error } = await bucket.upload(path, body, { contentType: type, upsert: false });
-      if (error) throw new Error(error.message);
+    const files = [[myCvPath(req, ext), buf, MYCV_EXT[ext]], [myCvPath(req, "txt"), Buffer.from(text.slice(0, 60000)), "text/plain"], [myCvPath(req, "json"), Buffer.from(JSON.stringify(meta)), "text/plain"]];
+    const other = myCvPath(req, ext === "pdf" ? "docx" : "pdf");
+    // Saved with the server's own key, like the profile photo and clips, so
+    // the storage rules on replacing a file can't block an update. The path
+    // is always built from the signed-in person's own id, never from the page.
+    const admin = accountsAdmin();
+    if (admin) {
+      const bucket = admin.storage.from(REG_BUCKET);
+      for (const [path, body, type] of files) {
+        const { error } = await bucket.upload(path, body, { contentType: type, upsert: true }); // admin
+        if (error) throw new Error(`${path.split("/").pop()}: ${error.message}`);
+      }
+      await bucket.remove([other]).catch(() => {});
+    } else {
+      const bucket = req.sb.storage.from(REG_BUCKET);
+      const gone = await bucket.remove([myCvPath(req, "pdf"), myCvPath(req, "docx"), myCvPath(req, "txt"), myCvPath(req, "json")]).catch((e) => ({ error: e }));
+      if (gone && gone.error) console.error("[my-cv] clear old:", gone.error.message || gone.error);
+      for (const [path, body, type] of files) {
+        const { error } = await bucket.upload(path, body, { contentType: type, upsert: false });
+        if (error) throw new Error(`${path.split("/").pop()}: ${error.message}`);
+      }
     }
     res.json({ ok: true, has: true, fileName: meta.fileName, addedAt: meta.addedAt, message: "Your CV is saved. Only you can see it." });
   } catch (e) { drop(); console.error("[my-cv] upload:", e.message); res.status(500).json({ error: "We couldn't save your CV just now. Please try again." }); }
@@ -1845,7 +1866,8 @@ app.get("/api/my-cv/file", async (req, res) => {
 });
 app.post("/api/my-cv/delete", async (req, res) => {
   if (!needAccount(req, res)) return;
-  const { error } = await req.sb.storage.from(REG_BUCKET).remove(["pdf", "docx", "txt", "json"].map((x) => myCvPath(req, x)));
+  const store = (accountsAdmin() || req.sb).storage.from(REG_BUCKET);
+  const { error } = await store.remove(["pdf", "docx", "txt", "json"].map((x) => myCvPath(req, x)));
   if (error) { console.error("[my-cv] delete:", error.message); return res.status(500).json({ error: "We couldn't remove it just now. Please try again." }); }
   res.json({ ok: true, has: false, message: "Your CV is removed." });
 });
