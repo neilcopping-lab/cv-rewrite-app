@@ -8,6 +8,7 @@ ENV NODE_ENV=production HOME=/tmp PORT=3000
 # LibreOffice Writer (headless) for docx -> PDF, plus WeasyPrint (Python) for the
 # HTML "designer" templates -> PDF. fonts-liberation / fonts-dejavu cover the
 # body/serif fonts and the icon + bullet glyphs the designer templates use.
+# ffmpeg reads the sound of a pitch video so captions can be timed.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui \
       libreoffice-core-nogui \
@@ -17,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-liberation \
       fonts-dejavu-core \
       ca-certificates \
+      ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 # Watermark deps for the preview PDF. Non-fatal: if the install fails for any

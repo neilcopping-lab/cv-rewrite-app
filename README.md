@@ -29,7 +29,7 @@ lib/
   prompts.js              CORE_RULES — the non-negotiable CV-writing rules (Section 8)
   anthropic.js            Anthropic wrapper (ask / askJSON)
   extractText.js          PDF/DOCX/URL text extraction — deletes files after extract
-  transcribe.js           Voice -> text (OpenAI Whisper), same as Prep Report
+  transcribe.js           Voice -> text (OpenAI gpt-transcribe), same as Prep Report
   gapEngine.js            Skills-gap engine — PASS ONE (detect) + PASS TWO (questions)
   sourceOfTruth.js        Builds the session's source-of-truth record (Section 9)
   cvGenerator.js          Builds the seven-stop CV as structured data
@@ -103,7 +103,7 @@ multi-page PDF, and **zero tables in every ATS render**. PDF steps need LibreOff
 |---|---|
 | `PORT`, `SESSION_SECRET`, `PUBLIC_BASE_URL` | Server basics |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Gap engine, generation, fabrication self-review |
-| `OPENAI_API_KEY` | Voice transcription (Whisper) |
+| `OPENAI_API_KEY` | Voice transcription (gpt-transcribe) |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `CV_PRICE_GBP` | The £12.50 gate |
 | `RESEND_API_KEY`, `RESEND_FROM`, `NOTIFY_EMAIL` | Candidate + internal emails |
 
