@@ -111,7 +111,7 @@ function adminClient() {
 // Closes one account completely: saved documents, email choices, then the
 // account itself. Used by "Delete my account" and by the three-year clean-up.
 async function closeAccount(admin, user) {
-  // In the Comquat Showcase: take their card down first (lib/showcaseLink.js).
+  // In the Comquat Talent Showcase: take their card down first (lib/showcaseLink.js).
   const showcaseLink = require("../lib/showcaseLink");
   if (showcaseLink.enabled()) await showcaseLink.leave(user.id).catch((e) => console.error("[accounts] showcase leave:", e.message));
   await documents.removeAllFor(admin, user.id);
@@ -504,7 +504,7 @@ function mountAccounts(app, opts = {}) {
       // The registration interview: answers and profile (lib/registration.js).
       registration_interview: await req.sb.storage.from("documents").download(`${req.user.id}/registration.json`)
         .then((r) => (r.data ? r.data.text().then((t) => { try { return JSON.parse(t); } catch (_) { return null; } }) : null), () => null),
-      // The Comquat Showcase: whether you joined, and your trusted adult's yes if you're under 18.
+      // The Comquat Talent Showcase: whether you joined, and your trusted adult's yes if you're under 18.
       showcase: await req.sb.storage.from("documents").download(`${req.user.id}/showcase.json`)
         .then((r) => (r.data ? r.data.text().then((t) => { try { const x = JSON.parse(t); if (x.adult) delete x.adult.tokenHash; delete x.payload; return x; } catch (_) { return null; } }) : null), () => null),
       // Private links to a Live CV, with the copy of the CV each one shows.

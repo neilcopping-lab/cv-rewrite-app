@@ -1648,7 +1648,7 @@ app.post("/api/registration/write", async (req, res) => {
 });
 app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
 
-// ---------- the Comquat Showcase (lib/showcaseLink.js; Neil, 19 Dec 2026) ----------
+// ---------- the Comquat Talent Showcase (lib/showcaseLink.js; Neil, 19 Dec 2026) ----------
 // Off unless SHOWCASE=on. Their choice is kept in their private folder as
 // showcase.json, so deleting the account deletes it (and takes their card down).
 const showcaseLink = require("./lib/showcaseLink");

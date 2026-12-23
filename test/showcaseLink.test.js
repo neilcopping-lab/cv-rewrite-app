@@ -1,4 +1,4 @@
-// The Comquat Showcase from the job seeker's side (lib/showcaseLink.js).
+// The Comquat Talent Showcase from the job seeker's side (lib/showcaseLink.js).
 const { test } = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");

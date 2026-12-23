@@ -114,7 +114,7 @@ html body.lk.lk.lk main #profile-card.lv a.lv-go.lv-ink{background:var(--lv-ink)
 html body.lk.lk.lk main #profile-card.lv a.lv-link{color:var(--lv-go)!important;font-weight:700;text-decoration:underline!important;text-underline-offset:3px}
 html body.lk.lk.lk main #profile-card.lv label.lv-go.lv-file{background:var(--lv-ink)!important;color:#fff!important;padding:13px 24px!important;font:700 17px/1.3 LiveS,"DM Sans",sans-serif!important;min-height:48px;display:inline-flex!important;align-items:center;margin:0!important;text-transform:none!important;letter-spacing:0!important;border-radius:0!important}
 
-/* The Comquat Showcase box (accounts/public/showcase.js; 19 Dec 2026) */
+/* The Comquat Talent Showcase box (accounts/public/showcase.js; 19 Dec 2026) */
 #profile-card.lv .sc-steps{list-style:none;padding:0;margin:14px 0}
 #profile-card.lv .sc-steps li{position:relative;padding:8px 0 8px 34px;border-bottom:1px solid rgba(20,40,74,.12);color:#5A6478}
 #profile-card.lv .sc-steps li:before{content:"";position:absolute;left:4px;top:12px;width:16px;height:16px;border:2px solid #14284A;border-radius:50%;box-sizing:border-box}
