@@ -46,5 +46,5 @@ test("the showcase box is hidden until the showcase is open", () => {
 test("deleting an account takes the card down first", () => {
   const src = fs.readFileSync(path.join(__dirname, "../accounts/index.js"), "utf8");
   const i = src.indexOf("async function closeAccount"), j = src.indexOf("removeAllFor", i);
-  assert.ok(src.slice(i, j).includes("showcaseLink.leave"));
+  assert.ok(src.slice(i, j).includes('showcaseTidy").closing(admin, user.id)'));
 });

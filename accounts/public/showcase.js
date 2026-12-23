@@ -83,7 +83,7 @@
     if (d.joined) return joined(d);
     if (d.adultPending) {
       body.appendChild(el("p", "prof-headline", "Waiting for " + (d.adultName || "your trusted adult") + " to say yes."));
-      body.appendChild(el("p", "small", "We've emailed them. The link works for 7 days. Ask them to check their junk folder if it hasn't arrived."));
+      body.appendChild(el("p", "small", "We've emailed them. The link works for 7 days. If they haven't answered by then, we delete their details. Ask them to check their junk folder if it hasn't arrived."));
       var row = el("p", "lv-acts lv-acts-ink"); row.appendChild(leaveButton("Cancel and start again")); body.appendChild(row);
       return;
     }
@@ -97,6 +97,7 @@
       var r2 = el("p", "lv-acts lv-acts-ink"), a2 = link("/registration.html?edit=1", "Change my profile"); a2.className = "lv-go lv-ink"; r2.appendChild(a2); body.appendChild(r2);
       return;
     }
+    if (d.adultLapsed) body.appendChild(msg("Your trusted adult didn't answer within 7 days, so we've deleted their name and email. You can ask them again, or ask someone else."));
     body.appendChild(form());
   }
 
