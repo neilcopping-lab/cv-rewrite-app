@@ -49,7 +49,7 @@
     });
     f.appendChild(fs);
     var adult = el("div", "sc-adult hidden");
-    adult.appendChild(el("p", "small", "You'll need a trusted adult, like a parent, carer or teacher, to say yes first. We'll email them what the showcase is and ask them. They can sit in on your interview too."));
+    adult.appendChild(el("p", "small", "You'll need a trusted adult, like a parent, carer or teacher, to say yes first. We'll email them what the showcase is and ask them. Until they say yes, they can read your profile and watch any clips you've saved to your account, to check nothing shows where you live or study. They can sit in on your interview too."));
     [["adultName", "Their name", "text", "name"], ["adultEmail", "Their email address", "email", "email"]].forEach(function (x) {
       var l = el("label", null, x[1]), i = el("input"); i.name = x[0]; i.type = x[2]; i.autocomplete = "off"; l.appendChild(i); adult.appendChild(l);
     });
