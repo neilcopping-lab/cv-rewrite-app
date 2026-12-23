@@ -1653,7 +1653,8 @@ app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
 // showcase.json, so deleting the account deletes it (and takes their card down).
 const showcaseLink = require("./lib/showcaseLink");
 const scPath = (uid) => `${uid}/showcase.json`;
-const ADULT_DAYS = 7;
+const showcaseTidy = require("./lib/showcaseTidy");
+const ADULT_DAYS = showcaseTidy.DAYS;
 async function scLoad(sb, uid) {
   const { data, error } = await sb.storage.from(REG_BUCKET).download(scPath(uid));
   if (error || !data) return null;
@@ -1664,6 +1665,12 @@ async function scSave(sb, uid, state) {
   if (!state) return;
   const { error } = await sb.storage.from(REG_BUCKET).upload(scPath(uid), Buffer.from(JSON.stringify(state)), { contentType: "text/plain", upsert: false });
   if (error) throw new Error(error.message);
+}
+// They've just been sent to the agency side. If we can't write that down here, take them
+// back out, so nobody is in the showcase without their account knowing.
+async function scKeep(sb, uid, state) {
+  try { await scSave(sb, uid, state); }
+  catch (e) { await showcaseLink.leave(uid).catch((e2) => console.error("[showcase] undo join:", e2.message)); throw e; }
 }
 const scHash = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
 // What goes to the agency: their name and sign-in email (so the recruiter can
@@ -1680,8 +1687,10 @@ app.get("/api/showcase", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!showcaseLink.enabled()) return res.json({ open: false });
   try {
-    const [reg, st] = await Promise.all([loadReg(req).catch(() => null), scLoad(req.sb, req.user.id)]);
-    const out = { open: true, ready: !!(reg && reg.profile && reg.checked), hasWhere: !!(reg && ((reg.profile && reg.profile.lookingFor && reg.profile.lookingFor.where) || reg.answers.where)), joined: !!(st && st.joinedAt), adultPending: !!(st && st.adult && !st.adult.okAt), adultName: st && st.adult ? st.adult.name : null };
+    let [reg, st] = await Promise.all([loadReg(req).catch(() => null), scLoad(req.sb, req.user.id)]);
+    // Their trusted adult didn't answer in time: the details go now, not at the next round.
+    if (showcaseTidy.runOut(st)) { st = showcaseTidy.lapsed(); await scSave(req.sb, req.user.id, st); }
+    const out = { open: true, ready: !!(reg && reg.profile && reg.checked), hasWhere: !!(reg && ((reg.profile && reg.profile.lookingFor && reg.profile.lookingFor.where) || reg.answers.where)), joined: !!(st && st.joinedAt), adultPending: !!(st && st.adult && !st.adult.okAt), adultName: st && st.adult ? st.adult.name : null, adultLapsed: !!(st && st.adultLapsedAt) };
     if (out.joined) {
       try { out.remote = await showcaseLink.status(req.user.id); } catch (_) { out.remote = null; }
     }
@@ -1703,7 +1712,7 @@ app.post("/api/showcase/join", async (req, res) => {
     if (!payload.where) return res.status(400).json({ error: "Say where you'd like to work in your registration profile, so we can match you with an agency near you." });
     if (b.over18) {
       const remote = await showcaseLink.join(req.user.id, payload);
-      await scSave(req.sb, req.user.id, { joinedAt: new Date().toISOString(), under18: false });
+      await scKeep(req.sb, req.user.id, { joinedAt: new Date().toISOString(), under18: false });
       return res.json({ ok: true, joined: true, remote });
     }
     // 16 or 17: a trusted adult says yes first, by email.
@@ -1711,6 +1720,9 @@ app.post("/api/showcase/join", async (req, res) => {
     if (!adultName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adultEmail)) return res.status(400).json({ error: "Add your trusted adult's name and email address." });
     if (adultEmail === String(req.user.email || "").toLowerCase()) return res.status(400).json({ error: "Your trusted adult needs their own email address, not yours." });
     const secret = crypto.randomBytes(24).toString("base64url");
+    const admin = accountsAdmin();
+    if (!admin) return res.status(503).json({ error: "We can't ask your trusted adult just now. Please try again later." });
+    await showcaseTidy.asked(admin, req.user.id); // so their details go if they don't answer
     const token = `${Buffer.from(req.user.id).toString("base64url")}.${secret}`;
     await scSave(req.sb, req.user.id, { under18: true, payload, adult: { name: adultName, email: adultEmail, sitIn: !!b.sitIn, tokenHash: scHash(secret), askedAt: new Date().toISOString(), okAt: null } });
     await email.sendShowcaseAdult({ to: adultEmail, adultName, seekerName: payload.name.split(" ")[0], link: `${BASE}/showcase-adult.html?t=${encodeURIComponent(token)}` });
@@ -1725,7 +1737,7 @@ app.post("/api/showcase/leave", async (req, res) => {
   if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
   try {
     let out = { left: true, agencyKeeps: false };
-    if (showcaseLink.enabled()) out = await showcaseLink.leave(req.user.id);
+    if (showcaseLink.linked()) out = await showcaseLink.leave(req.user.id);
     await scSave(req.sb, req.user.id, null);
     res.json({ ok: true, ...out });
   } catch (e) {
@@ -1785,7 +1797,7 @@ app.post("/api/showcase/adult", async (req, res) => {
     const okAt = Date.now();
     const adult = { name: x.st.adult.name, email: x.st.adult.email, okAt, sitIn: req.body.sitIn === true || !!x.st.adult.sitIn };
     await showcaseLink.join(x.uid, { ...x.st.payload, under18: true, adult });
-    await scSave(x.admin, x.uid, { joinedAt: new Date(okAt).toISOString(), under18: true, adult: { name: adult.name, email: adult.email, sitIn: adult.sitIn, okAt: new Date(okAt).toISOString() } });
+    await scKeep(x.admin, x.uid, { joinedAt: new Date(okAt).toISOString(), under18: true, adult: { name: adult.name, email: adult.email, sitIn: adult.sitIn, okAt: new Date(okAt).toISOString() } });
     res.json({ ok: true });
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });

@@ -111,9 +111,9 @@ function adminClient() {
 // Closes one account completely: saved documents, email choices, then the
 // account itself. Used by "Delete my account" and by the three-year clean-up.
 async function closeAccount(admin, user) {
-  // In the Comquat Talent Showcase: take their card down first (lib/showcaseLink.js).
-  const showcaseLink = require("../lib/showcaseLink");
-  if (showcaseLink.enabled()) await showcaseLink.leave(user.id).catch((e) => console.error("[accounts] showcase leave:", e.message));
+  // In the Comquat Talent Showcase: take their card down first. If the recruiter
+  // app doesn't answer, it's tried again every hour until it does (lib/showcaseTidy.js).
+  await require("../lib/showcaseTidy").closing(admin, user.id);
   await documents.removeAllFor(admin, user.id);
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw new Error(error.message);
@@ -130,7 +130,8 @@ function startInactiveAccountJob(opts = {}) {
   const checkins = jobsearch.start({ admin });
   const mondays = weekly.start({ admin });
   const links = livelink.start({ admin });
-  return { stop: () => { links && links.stop(); closing && closing.stop(); checkins && checkins.stop(); mondays && mondays.stop(); } };
+  const showcase = require("../lib/showcaseTidy").start({ admin });
+  return { stop: () => { links && links.stop(); showcase && showcase.stop(); closing && closing.stop(); checkins && checkins.stop(); mondays && mondays.stop(); } };
 }
 
 const hasSessionCookie = (req) => /(?:^|;\s*)sb-[^=]+-auth-token/.test(req.headers.cookie || "");
