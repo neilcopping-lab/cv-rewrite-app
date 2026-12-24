@@ -34,6 +34,7 @@ def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + 
 {dd("tools", "Free tools", tools, here)}
 {dd("commercial", "Commercial", f(COMM), here)}
 <a href="{CP}/about"{cur("about")}>About</a>
+<a class="cqh-app" href="{CP}/get-the-app">Get the apps</a>
 {btn}
 </nav></div></header>'''
     return h.replace(f'href="{rel}/', 'href="/') if rel else h
