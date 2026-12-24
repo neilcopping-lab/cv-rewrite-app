@@ -1,7 +1,7 @@
 /* CV Rewrite promo sections (Dec 2026): the ten Stand out designs, the line by
    line approach and the Live CV. Same file on comquat-talent.com and
    cv.the-common-people.com. */
-.cvx{--ci:#17191C;--cm:#5B5F66;--cl:#E9DCC8;--co:#B44E00;--ck:#FF8A1F;--cg:#1F6B45;padding:clamp(56px,7vw,96px) 0}
+.cvx{--ci:#17191C;--cm:#5B5F66;--cl:#E9DCC8;--co:#B44E00;--ck:#FF6A00;--cg:#1F6B45;padding:clamp(56px,7vw,96px) 0}
 .cvx *{box-sizing:border-box}
 .cvx h2{font-size:clamp(30px,4.2vw,50px)!important;line-height:1.05;margin:0;max-width:18em;text-wrap:balance}
 .cvx .cvx-lead{font-size:clamp(17px,1.6vw,20px);line-height:1.55;color:#3d4046;max-width:38em;margin:16px 0 0}

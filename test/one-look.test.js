@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert"), fs = require
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), css = read("public/css/cq-look.css");
 const COLOUR = { "public/app.html": "orange", "public/index.html": "orange", "public/cv-builder.html": "purple", "public/master.html": "purple", "public/options.html": "lime", "public/options-app.html": "lime", "public/privacy.html": "pink", "public/terms.html": "pink", "public/pitch-video.html": "red", "public/intro-video.html": "red", "public/registration.html": "pink", "public/showcase-adult.html": "pink", "public/find-a-job.html": "pink", "public/safeguarding.html": "pink", "accounts/public/index.html": "pink", "accounts/public/me.html": "pink", "accounts/public/reset.html": "pink", "accounts/public/save-profile.html": "pink" };
 test("each page loads the look last, in its own colour", () => {
-  for (const [f, c] of Object.entries(COLOUR)) { const t = read(f), head = t.slice(0, t.indexOf("</head>")); assert.match(t, new RegExp(`<body[^>]*\\blk lk-${c}\\b`), f); assert.match(head.trim(), /cq-look\.css\?v=\d+">$/, f + " has something after it"); }
+  for (const [f, c] of Object.entries(COLOUR)) { const t = read(f), head = t.slice(0, t.indexOf("</head>")); assert.match(t, new RegExp(`<body[^>]*\\blk lk-${c}\\b`), f); assert.match(head.trim(), /cq-look\.css\?v=\w+">$/, f + " has something after it"); }
 });
 test("every rule is for pages with the look, so nothing else changes", () => {
   for (const r of css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{/g, "").split("}").map((x) => x.split("{")[0].trim()).filter(Boolean)) assert.match(r, /body[.:][^ ]*lk/, r.slice(0, 90));

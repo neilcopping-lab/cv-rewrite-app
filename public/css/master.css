@@ -235,7 +235,7 @@ details.ideas li{margin:0 0 4px}
 @media (max-width:860px){.ch-grid{grid-template-columns:1fr}}
 .ch-card{display:flex;flex-direction:column;gap:10px;text-align:left;font:inherit;color:var(--ink);background:#fff;border:2px solid var(--pith);border-radius:22px;padding:22px 22px 20px;cursor:pointer;box-shadow:0 10px 30px rgba(23,25,28,.06);transition:transform .15s,border-color .15s,box-shadow .15s;position:relative;overflow:hidden}
 .ch-card:before{content:"";position:absolute;left:0;right:0;top:0;height:8px}
-.ch-card.c1:before{background:linear-gradient(90deg,#FF8A1F,#F25C54)}
+.ch-card.c1:before{background:linear-gradient(90deg,#FF6A00,#F25C54)}
 .ch-card.c2:before{background:linear-gradient(90deg,#7C3AED,#E8467C)}
 .ch-card.c3:before{background:linear-gradient(90deg,#12A88A,#2B7BE4)}
 .ch-card:hover,.ch-card:focus-visible{transform:translateY(-3px);border-color:var(--kq);box-shadow:0 16px 36px rgba(23,25,28,.12);outline:none}

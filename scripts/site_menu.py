@@ -3,13 +3,13 @@ menu(here, button, home, logo, pill) returns the <header class="cqh">.
 here: read | loudspeaker | tools | commercial | about | "" ; button: (label, link) or raw HTML."""
 CP, CT, REC = "https://the-common-people.com", "https://the-common-people.com/tools", "https://recruiters.the-common-people.com"
 CARET = '<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
-READ = [("#FF8A1F", "Field Guides", "How to get the job, step by step", CP + "/guides"),
-        ("#1F6B45", "Dispatches", "Opinion and research, with sources", CP + "/dispatches"),
+READ = [("#FF6A00", "Field Guides", "How to get the job, step by step", CP + "/guides"),
+        ("#7C3AED", "Dispatches", "Opinion and research, with sources", CP + "/dispatches"),
         ("#CF2138", "Campaigns", "What we're asking the industry to change", CP + "/campaigns"),
         ("#17468F", "Apprenticeships", "For employers and young people", CP + "/apprenticeships"),
         ("#FFB547", "The Commons", "The cartoon family, every episode", CP + "/commons-family")]
 TOOLS = [("#E6FF1A", "Beyond the Obvious", "Not sure what's next?", CT + "/beyond-the-obvious.html"),
-         ("#FF8A1F", "CV Rewrite", "Your CV, rewritten for the job", CT + "/cv-rewrite.html"),
+         ("#FF6A00", "CV Rewrite", "Your CV, rewritten for the job", CT + "/cv-rewrite.html"),
          ("#7C3AED", "CV Builder", "One full CV, built from scratch", CT + "/cv-builder.html"),
          ("#1F6B45", "Interview Prep", "I've got an interview", CT + "/interview-prep.html"),
          ("#CF2138", "Pitch video", "Introduce yourself on video", CT + "/pitch-video.html")]
@@ -21,7 +21,7 @@ def dd(key, label, rows, here): return f'<div class="cqh-dd{" here" if here == k
 def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + "/", logo="/img/tcp-logo.svg", pill="", side="", extra="", rel=""):
     f = lambda items: "".join(row(*i) for i in items)
     cur = lambda k: ' aria-current="page"' if here == k else ""
-    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF8A1F,#F25C54)", "All the free tools", "One free account", CT + "/") + \
+    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "All the free tools", "One free account", CT + "/") + \
         row("#17191C", "Book a coaching call", "One to one with Neil", "https://cal.com/the-common-people.com/interviewcoaching", ' target="_blank" rel="noopener"')
     btn = button if isinstance(button, str) else f'<a class="cqh-signin" href="{button[1]}"{button[2] if len(button) > 2 else ""}>{button[0]}</a>'
     p = f'<span class="cqh-pill">{pill}</span>' if pill else ""

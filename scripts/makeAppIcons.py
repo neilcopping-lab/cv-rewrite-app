@@ -8,7 +8,7 @@ def svg(look, size, r, scale=1.0):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 512 512"><defs>
 <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>
 <radialGradient id="h" cx=".5" cy=".6" r=".5"><stop offset="0" stop-color="{glow}" stop-opacity=".75"/><stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient>
-<radialGradient id="f" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#FFA63D"/><stop offset=".55" stop-color="#FF8A1F"/><stop offset="1" stop-color="#E56A0C"/></radialGradient>
+<radialGradient id="f" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#FFA63D"/><stop offset=".55" stop-color="#FF6A00"/><stop offset="1" stop-color="#E56A0C"/></radialGradient>
 <linearGradient id="l" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1F6B45"/><stop offset="1" stop-color="#2F9160"/></linearGradient></defs>
 <rect width="512" height="512" rx="{r}" fill="url(#g)"/><circle cx="256" cy="310" r="230" fill="url(#h)"/>
 <g transform="translate(256 256) scale({scale}) translate(-256 -256)"><ellipse cx="250" cy="283" rx="149" ry="168" transform="rotate(-8 250 283)" fill="url(#f)"/>

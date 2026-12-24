@@ -50,7 +50,7 @@
   function card(j) {
     var fit = j.fit ? '<span class="small"><b>' + FIT[j.fit] + "</b>" + (j.fit_note ? ": " + esc(j.fit_note) : "") + "</span>" : "";
     var dates = [j.applied_at ? "Applied " + day(j.applied_at) : "", j.interview_at ? "Interview " + day(j.interview_at) : "", j.chased_at ? "Chased " + day(j.chased_at) : "", j.thanked_at ? "Thanked " + day(j.thanked_at) : ""].filter(Boolean).join(" · ");
-    return '<div class="card" data-id="' + esc(j.id) + '" style="padding:16px;margin:10px 0;border-left:5px solid ' + (j.this_week ? "#FF8A1F" : "#e6e2da") + '">' +
+    return '<div class="card" data-id="' + esc(j.id) + '" style="padding:16px;margin:10px 0;border-left:5px solid ' + (j.this_week ? "#FF6A00" : "#e6e2da") + '">' +
       '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><strong>' + esc(j.title || "A job") + "</strong>" + (j.company ? '<br><span class="small">' + esc(j.company) + "</span>" : "") + "</div>" +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + stageSelect(j) +
       '<label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" data-act="week"' + (j.this_week ? " checked" : "") + "> This week</label></div></div>" +
