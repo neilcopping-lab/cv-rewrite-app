@@ -1,4 +1,4 @@
-// Comquat for Job Seekers as an app (17 Dec 2026). On every job seeker page:
+// The Com’mon People as an app (17 Dec 2026). On every job seeker page:
 //   * lets phones and computers install it
 //   * runs any "Put it on my phone" button ([data-install])
 //   * when it's been opened from its icon, adds the bar along the bottom

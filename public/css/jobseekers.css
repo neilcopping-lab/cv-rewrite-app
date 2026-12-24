@@ -1,4 +1,4 @@
-/* Comquat for Job Seekers, the app: hot pink, so it can't be mistaken for the
+/* The Com’mon People, the app: hot pink, so it can't be mistaken for the
    black Recruiters app or the blue sales one. Text is always ink on pink, or
    berry on white, both well over 4.5 to 1. */
 .js{--pink:#FF5C93;--berry:#A80F4C;--blush:#FFF0F5;--ink:#2A0A18;--soft:#6B4A58;--line:#F3C6D7;--ok:#1F6B45;--part:#8A5200;margin:0;background:var(--blush);color:var(--ink);font:17px/1.5 "DM Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -35,3 +35,21 @@
 @media not all and (display-mode:standalone){.js-bar:not(.only){display:none}.js-top{padding-top:0}.js-hello{padding:30px 0 44px}}
 @media (display-mode:standalone){.js :is(.cqh,.cp-strip){display:none}}
 .js{min-height:100vh}.js .cqf{position:sticky;top:100vh}@media(max-width:640px){.js .cqh-in{padding:10px clamp(18px,4vw,51px)}}
+
+/* two-circle logo, 24 Dec 2026 */.cqh-brand img{height:44px!important;width:auto!important}
+
+/* One brand (24 Dec 2026): the same look as every other page. White, a pink glow behind a centred headline,
+   white cards with a fine line, and a pink gradient on the main button. */
+.js{--ink:#17191C;--soft:#5B5F66;--g:linear-gradient(120deg,#FF8FB4 0%,#FF5C93 45%,#F2719B 100%);background:#fff}
+.js-top{background:#fff;border-bottom:1px solid #EFE6DA}
+.js .js-hello{padding:0}
+.js .cqh+.js-top,.js .js-top:has(.js-hello){border:0;background:radial-gradient(50% 80% at 50% 45%,rgba(255,92,147,.26),transparent 72%),linear-gradient(#F3EDE4 1px,transparent 1px) center top/56px 56px,linear-gradient(90deg,#F3EDE4 1px,transparent 1px) center top/56px 56px,#fff}
+.js .js-hello{padding:clamp(38px,5vw,64px) 0 clamp(40px,5vw,60px);text-align:center}.js .js-hello h1{max-width:15em;margin:0 auto;text-wrap:balance}.js .js-hello p{margin:18px auto 0;color:#3D4046}
+.js .btn{background:var(--ink);border-color:var(--ink)}.js .btn:hover{background:#33373D;border-color:#33373D}.js .btn.line,.js .btn.line:hover{background:#fff;color:var(--ink)}
+.js :is(.js-hello,.fj-form) .btn:not(.line){background:var(--g);background-origin:border-box;color:#2A0A18;border-color:transparent;box-shadow:0 10px 24px -10px rgba(200,40,100,.6)}
+.js .js-main{max-width:920px}.js .js-main>*{max-width:none}
+.js :is(.fj-form,.fj-job,.js-get,.js-week li){border:1px solid #F5E1E8;box-shadow:0 24px 60px -42px rgba(23,25,28,.45)}
+.js .js-do{display:grid;gap:14px}.js .js-do li{border:1px solid #F5E1E8;border-radius:22px;background:#fff;box-shadow:0 24px 60px -42px rgba(23,25,28,.45)}.js .js-do a{padding:20px 24px}
+.js .cqh .cqh-brand img{content:url(/img/tcp-logo.svg)}
+.js .cqf{background:#17191C}
+.js .cqh{background:#fff!important;border-bottom:1px solid #EFE6DA!important}.js .cqh :is(.cqh-menu>a:not(.cqh-signin),.cqh-dd>button){color:#17191C!important}

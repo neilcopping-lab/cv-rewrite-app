@@ -1,4 +1,4 @@
-// Ask Comquat and the AI choice card (Neil, 20 Dec 2026).
+// Ask the assistant and the AI choice card (Neil, 20 Dec 2026).
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -16,10 +16,10 @@ test("the written guide is plain, dash-free and covers every tool", () => {
   for (const g of ask.GUIDE) assert.strictEqual(g.length, 3);
 });
 
-test("Ask Comquat is told to stick to using the tools and to the guide", () => {
+test("The assistant is told to stick to using the tools and to the guide", () => {
   const s = ask.system();
   assert.match(s, /Answer only from THE GUIDE/);
-  assert.match(s, /can only help with using the Comquat tools/);
+  assert.match(s, /can only help with using the tools/);
   assert.match(s, /Never ask for personal details/);
   assert.match(s, /Never use em dashes/);
 });
@@ -33,7 +33,7 @@ test("people who aren't signed in can choose their AI setting on this device", (
   assert.strictEqual(ai.levelOf({ user: { aiLevel: "essentials" }, headers: { cookie: "cq_ai=full" } }), "essentials");
 });
 
-test("every job seeker page loads the AI choice and Ask Comquat, and the AI tools ask first", () => {
+test("every job seeker page loads the AI choice and Ask the assistant, and the AI tools ask first", () => {
   const tools = ["public/app.html", "public/master.html", "public/options-app.html", "public/registration.html", "public/job-finder.html"];
   const others = ["public/jobseekers.html", "public/index.html", "public/cv-builder.html", "public/pitch-video.html", "public/find-a-job.html", "public/options.html", "public/intro-video.html", "accounts/public/me.html"];
   for (const f of tools) assert.match(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), /cq-ai\.js[^>]*data-tool="/, f);

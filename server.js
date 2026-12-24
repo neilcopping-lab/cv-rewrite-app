@@ -1,4 +1,4 @@
-// ─── Comquat CV Rewrite (from The Com'mon People) · server ───────────────────────────
+// ─── CV Rewrite (from The Com'mon People) · server ───────────────────────────
 require("dotenv").config();
 const path = require("path");
 const fs = require("fs");
@@ -185,7 +185,7 @@ app.use((req, res, next) => identityShield.run(() => {
   };
 }, next));
 
-// ─── Comquat accounts (one login for CV Rewrite + Interview Prep) ───────────
+// ─── Com’mon People accounts (one login for CV Rewrite + Interview Prep) ───────────
 // Lives in ./accounts. Switched off until SUPABASE_URL and keys are set, in
 // which case the older email-code sign-in below keeps working as before.
 const { mountAccounts, enabled: accountsOn, startInactiveAccountJob, adminClient: accountsAdmin } = require("./accounts");
@@ -278,7 +278,7 @@ app.post("/api/subscribe", async (req, res) => {
 });
 
 const S = (req) => (req.session.cv = req.session.cv || {});
-// With Comquat accounts switched on, the signed-in account is the only source
+// With Com’mon People accounts switched on, the signed-in account is the only source
 // of truth. Credits stay keyed by email, so existing customers keep theirs.
 const currentEmail = (req) => accountsOn() ? ((req.user && req.user.email) || null) : (req.session.userEmail || null);
 
@@ -400,7 +400,7 @@ app.get("/health", (req, res) =>
 
 // ─── Accounts (passwordless magic-link login) ───────────────────────────────
 app.post("/api/auth/request", async (req, res) => {
-  if (accountsOn()) return res.status(409).json({ error: "Please sign in with your Comquat account.", signIn: "/account/" });
+  if (accountsOn()) return res.status(409).json({ error: "Please sign in with your Com’mon People account.", signIn: "/account/" });
   try {
     const out = await auth.requestLink(req.body.email);
     // Remember which email we're expecting a code from (so the user only types
@@ -1275,7 +1275,7 @@ app.post("/api/confirm-payment", async (req, res) => {
 // costs another credit. Must be signed in.
 // ─── "I've checked it" confirmation before any download ─────────────────────
 // The person must tick a box saying they've read the document and it's true.
-// We keep a note of it in their session, and for Comquat account holders a
+// We keep a note of it in their session, and for Com’mon People account holders a
 // dated record in their consent history (once per version of the document).
 const CONFIRM_WORDING = {
   cv: "I've read this CV from top to bottom. Everything in it is true and accurate, and I'll fix anything that isn't before I send it to anyone.",
@@ -1305,7 +1305,7 @@ async function recordConfirmation(req, kind, version) {
   }
 }
 
-// Comquat accounts: a copy of every CV and cover letter a signed-in person
+// Com’mon People accounts: a copy of every CV and cover letter a signed-in person
 // downloads is kept in "My documents" on their account page. A failed save
 // never stops the download; the page is told whether it worked.
 const { sourceKey: docKey } = require("./accounts/documents");
@@ -1326,7 +1326,7 @@ async function keepCopy(req, res, kind, buf, fileName, made) {
   if (r && r.saved) res.setHeader("X-Comquat-Saved", "1");
 }
 
-// ---- Master CV: one full CV kept in a Comquat account -----------------------------
+// ---- Master CV: one full CV kept in a Com’mon People account -----------------------------
 // Signed-in people only. Stored in Supabase as the person themselves, so only
 // they can reach it. Nothing here goes to the AI unless they press "Write it up
 // for me" or tailor it for a job, and then the identity shield applies as usual.
@@ -1378,7 +1378,7 @@ async function loadMaster(req) {
   if (error) throw new Error(error.message);
   return data && data[0] ? { cv: masterCv.normalise(data[0].data), updatedAt: data[0].updated_at } : null;
 }
-// "Apply with my Comquat CV" for jobs on agencies' Comquat job pages (lib/applyLink.js).
+// "Apply with my Com’mon People CV" for jobs on agencies' job pages (lib/applyLink.js).
 require("./lib/applyLink").mount(app, { accountsOn, loadMaster, masterCv, sanitizeForOutput, buildDocx, byId, recordConfirmation });
 
 // ─── Job Finder (lib/findjobs.js) ───────────────────────────────────────────
@@ -1400,7 +1400,7 @@ app.get("/job-finder/check/:key", async (req, res) => {
 });
 const findNeed = (req, res, next) => {
   if (!findOn(req)) return res.status(404).json({ error: "Job Finder isn't open yet." });
-  if (!accountsOn() || !req.user || !req.sb) return res.status(401).json({ error: "Sign in to your free Comquat account, so we can match jobs to your CV.", signIn: "/account/?next=" + encodeURIComponent("/job-finder.html") });
+  if (!accountsOn() || !req.user || !req.sb) return res.status(401).json({ error: "Sign in to your free Com’mon People account, so we can match jobs to your CV.", signIn: "/account/?next=" + encodeURIComponent("/job-finder.html") });
   next();
 };
 // The CV we match against: their master CV, or else the last one they made for a job.
@@ -1648,7 +1648,7 @@ app.post("/api/registration/write", async (req, res) => {
 });
 app.get("/registration", (req, res) => res.redirect(302, "/registration.html"));
 
-// ---------- the Comquat Talent Showcase (lib/showcaseLink.js; Neil, 19 Dec 2026) ----------
+// ---------- the Talent Showcase (lib/showcaseLink.js; Neil, 19 Dec 2026) ----------
 // Off unless SHOWCASE=on. Their choice is kept in their private folder as
 // showcase.json, so deleting the account deletes it (and takes their card down).
 const showcaseLink = require("./lib/showcaseLink");
@@ -1888,7 +1888,7 @@ app.post("/api/my-cv/delete", async (req, res) => {
   res.json({ ok: true, has: false, message: "Your CV is removed." });
 });
 
-// ─── Ask Comquat (Neil, 20 Dec 2026) ────────────────────────────────────────
+// ─── Ask the assistant (Neil, 20 Dec 2026) ────────────────────────────────────────
 // Help using the tools, on every job seeker page. Full help and Essentials
 // only; with Off the page shows the written guide and this is never called.
 const askComquat = require("./lib/askComquat");
@@ -1899,13 +1899,13 @@ app.get("/api/ask-comquat/guide", (req, res) => {
 });
 app.post("/api/ask-comquat", async (req, res) => {
   if (!req.is("application/json")) return res.status(415).json({ error: "Please send JSON." });
-  if (!aiLevel.gate(req, res, "core", "Ask Comquat")) return;
+  if (!aiLevel.gate(req, res, "core", "Ask the assistant")) return;
   const ip = req.ip || "?", now = Date.now();
   const times = (askSeen.get(ip) || []).filter((t) => now - t < 3600e3);
   if (times.length >= 40) return res.status(429).json({ error: "That's a lot of questions for one hour. Have a look at the written answers, or try again a bit later." });
   times.push(now); askSeen.set(ip, times);
   if (askSeen.size > 5000) askSeen.clear();
-  if (!aiHasKey()) return res.status(503).json({ error: "Ask Comquat is resting just now. The written answers below should help." });
+  if (!aiHasKey()) return res.status(503).json({ error: "The assistant is resting just now. The written answers below should help." });
   try {
     const reply = await askComquat.answer({ question: req.body.question, history: req.body.history, page: req.body.page });
     res.json({ ok: true, reply });

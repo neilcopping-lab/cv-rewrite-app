@@ -1,7 +1,7 @@
 {
   "id": "/jobseekers",
-  "name": "Comquat for Job Seekers",
-  "short_name": "Comquat Jobs",
+  "name": "The Com'mon People",
+  "short_name": "Job Finder",
   "description": "Write a CV for the job you want, keep track of your job hunt and get ready for interviews. Free.",
   "start_url": "/jobseekers.html?app=1",
   "scope": "/",

@@ -84,7 +84,7 @@
 
   // ── Shared bits: one calm line per step, "Why we ask this", and a record button ──
   const CALM = `<p class="yo-calm">Everything you tell us here is yours. You choose what goes in your report.</p>`;
-  const CONSENT_TEXT = "Keep my notes. If I mention my health, a disability or anything that helps me at work in these boxes, I'm happy for Comquat to keep it, so I can choose to add it to my report. It's never sent to the AI or used to suggest jobs, and I can untick this at any time to delete it.";
+  const CONSENT_TEXT = "Keep my notes. If I mention my health, a disability or anything that helps me at work in these boxes, I'm happy for you to keep it, so I can choose to add it to my report. It's never sent to the AI or used to suggest jobs, and I can untick this at any time to delete it.";
   const consentOn = () => !!(P.consent && P.consent.given);
   const consentBox = () => `<label class="yo-consent"><input type="checkbox" data-consent ${consentOn() ? "checked" : ""}> <span>${esc(CONSENT_TEXT)}</span></label>${consentOn() ? "" : '<p class="yo-consent-note">Tick the box above to use these notes. They\'re optional.</p>'}`;
   function bindConsent() {

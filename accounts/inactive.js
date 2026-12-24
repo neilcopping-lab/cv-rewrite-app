@@ -1,4 +1,4 @@
-// Closing Comquat accounts that haven't been used for 12 months.
+// Closing Com’mon People accounts that haven't been used for 12 months.
 //
 // The privacy notice promises: "If you don't use your account for 12 months,
 // we'll email you twice, a month before and a week before, and then close it
@@ -7,7 +7,7 @@
 //   * "Used" means the latest of: when the account was made, the last sign-in,
 //     the last day the person used CV Rewrite or Interview Prep while signed
 //     in (recorded once a day by touch()), and any one-tap button they pressed
-//     in a Comquat email (Keep my account, Still looking, I've got a job).
+//     in a Com’mon People email (Keep my account, Still looking, I've got a job).
 //   * A month before closing we send the first warning and note the date.
 //   * A week before closing we send the second warning and note that date too.
 //   * If they come back, both warnings are cleared and the clock starts again.
@@ -52,13 +52,13 @@ function warningEmail(name, closeOn, keepUrl, final) {
   const date = ukDate(closeOn);
   const keep = keepUrl || ACCOUNT_URL;
   const lead = final
-    ? `A quick last reminder: your Comquat account closes on <strong>${date}</strong>, a week from now.`
-    : `It's been nearly a year since you last used your Comquat account. We don't hang on to people's details for longer than we need to, so we close accounts that haven't been used for 12 months.`;
+    ? `A quick last reminder: your Com’mon People account closes on <strong>${date}</strong>, a week from now.`
+    : `It's been nearly a year since you last used your Com’mon People account. We don't hang on to people's details for longer than we need to, so we close accounts that haven't been used for 12 months.`;
   const leadText = final
-    ? `A quick last reminder: your Comquat account closes on ${date}, a week from now.`
-    : `It's been nearly a year since you last used your Comquat account. We don't hang on to people's details for longer than we need to, so we close accounts that haven't been used for 12 months.`;
+    ? `A quick last reminder: your Com’mon People account closes on ${date}, a week from now.`
+    : `It's been nearly a year since you last used your Com’mon People account. We don't hang on to people's details for longer than we need to, so we close accounts that haven't been used for 12 months.`;
   return {
-    subject: final ? `Last reminder: your Comquat account closes on ${date}` : `Your Comquat account will close on ${date}`,
+    subject: final ? `Last reminder: your Com’mon People account closes on ${date}` : `Your Com’mon People account will close on ${date}`,
     html: shell("ACCOUNT",
       `<h1 style="font-size:24px;line-height:1.2;margin:0 0 14px">${final ? "One week to go" : "We haven't seen you for a while"}</h1>` +
       P(hi) + P(lead) +
@@ -72,24 +72,24 @@ function warningEmail(name, closeOn, keepUrl, final) {
       (final ? "" : `Yours will close on ${date}, and everything in it will be deleted, including your CV and any saved CVs, cover letters and prep reports.\n\n`) +
       `Want to keep it? Use this link. No need to sign in: ${keep}\n\n` +
       `Happy for it to go? You don't need to do anything. If you'd like a copy of your CV and documents first, sign in and use Download my data: ${DATA_URL}\n\n` +
-      `Comquat is part of The Com'mon People, run by Comquat Ventures UK Ltd.`,
+      `The Com’mon People is run by Comquat Ventures UK Ltd.`,
   };
 }
 
 function closedEmail(name) {
   const hi = name ? `Hi ${esc(name.split(/\s+/)[0])},` : "Hi,";
   return {
-    subject: "Your Comquat account has been closed",
+    subject: "Your Com’mon People account has been closed",
     html: shell("ACCOUNT",
       `<h1 style="font-size:24px;line-height:1.2;margin:0 0 14px">Your account has been closed</h1>` +
       P(hi) +
-      P(`As we said in our last two emails, your Comquat account hadn't been used for 12 months, so we've closed it and deleted everything in it, including your CV and saved documents. We've also taken you off the Comquat emails you'd ticked.`) +
+      P(`As we said in our last two emails, your Com’mon People account hadn't been used for 12 months, so we've closed it and deleted everything in it, including your CV and saved documents. We've also taken you off the emails you'd ticked.`) +
       P(`You're always welcome back. You can make a new free account whenever you like.`) +
       `<p style="margin:8px 0 8px">${BTN(SIGNUP_URL, "Make a new account")}</p>`
     ),
     text:
-      `${hi}\n\nAs we said in our last two emails, your Comquat account hadn't been used for 12 months, so we've closed it and deleted everything in it, including your CV and saved documents. We've also taken you off the Comquat emails you'd ticked.\n\n` +
-      `You're always welcome back. You can make a new free account whenever you like: ${SIGNUP_URL}\n\nComquat is part of The Com'mon People, run by Comquat Ventures UK Ltd.`,
+      `${hi}\n\nAs we said in our last two emails, your Com’mon People account hadn't been used for 12 months, so we've closed it and deleted everything in it, including your CV and saved documents. We've also taken you off the emails you'd ticked.\n\n` +
+      `You're always welcome back. You can make a new free account whenever you like: ${SIGNUP_URL}\n\nThe Com’mon People is run by Comquat Ventures UK Ltd.`,
   };
 }
 

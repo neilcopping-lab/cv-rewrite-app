@@ -1,4 +1,4 @@
-// The Comquat Talent Showcase clears up after itself (lib/showcaseTidy.js).
+// The Talent Showcase clears up after itself (lib/showcaseTidy.js).
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 process.env.COMQUAT_LINK_SECRET = "k".repeat(40);

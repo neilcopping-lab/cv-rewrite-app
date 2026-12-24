@@ -1,4 +1,4 @@
--- Comquat accounts: Your job hunt (one card per job, carried across CV Rewrite
+-- Com’mon People accounts: Your job hunt (one card per job, carried across CV Rewrite
 -- and Interview Prep), This week's two, the follow-up kit, and Your story bank.
 --
 -- Paste this whole file into Supabase: SQL Editor -> New query -> Run.

@@ -1,4 +1,4 @@
--- Comquat accounts: the Monday "Which two this week?" email.
+-- Com’mon People accounts: the Monday "Which two this week?" email.
 --
 -- Paste this whole file into Supabase: SQL Editor -> New query -> Run.
 -- It is safe to run more than once. Run 008 and 009 first if you haven't.

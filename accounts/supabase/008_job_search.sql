@@ -1,4 +1,4 @@
--- Comquat accounts: My job search, the monthly check-in, the 12 month
+-- Com’mon People accounts: My job search, the monthly check-in, the 12 month
 -- closing rule with two warning emails, the profile photo and the jobs
 -- someone is after.
 --

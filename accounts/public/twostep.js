@@ -11,7 +11,7 @@
   function h(html) { box.innerHTML = html; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function err(m) { var e = document.getElementById("ts-err"); if (e) e.textContent = m; }
-  var LOST = '<p class="small">Lost your phone? Email <a href="mailto:customer.service@the-common-people.com">customer.service@the-common-people.com</a> from the address you use for Comquat, and we\'ll help you back in.</p>';
+  var LOST = '<p class="small">Lost your phone? Email <a href="mailto:customer.service@the-common-people.com">customer.service@the-common-people.com</a> from the address you use for The Com’mon People, and we\'ll help you back in.</p>';
 
   function off() {
     h('<p class="small">Add a second step when you sign in: after your password or emailed link, a six-digit code from an authenticator app on your phone (Microsoft Authenticator, Google Authenticator or 1Password, for example). It keeps your CVs and documents safe even if someone gets hold of your password.</p>' +

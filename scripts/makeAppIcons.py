@@ -1,4 +1,4 @@
-# The Comquat Job Seekers app icon. Same comquat as the other two apps (black for
+# The Com’mon People app icon. Same comquat as the other two apps (black for
 # Recruiters, blue for the sales teams), on its own colour. Run: python3 scripts/makeAppIcons.py
 import cairosvg, sys, os
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "public", "img")

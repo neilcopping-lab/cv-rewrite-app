@@ -67,10 +67,10 @@ function weeklyEmail(name, jobs, links, now = Date.now()) {
   const button = week.length || chases.length ? "Open my job hunt" : "Pick my two";
   html += `<p style="margin:8px 0 22px">${BTN(huntUrl, button, "#1F6B45")}</p>` +
     P(`Two good applications beat fifty. You've got this.`) +
-    `<p style="font-size:13px;line-height:1.5;color:#5B5F66;margin:18px 0 0">You're getting this because you ticked the Monday email on your Comquat account. <a href="${links.stop}" style="color:#5B5F66">Stop these emails</a>.</p>`;
+    `<p style="font-size:13px;line-height:1.5;color:#5B5F66;margin:18px 0 0">You're getting this because you ticked the Monday email on your Com’mon People account. <a href="${links.stop}" style="color:#5B5F66">Stop these emails</a>.</p>`;
   text += `${button}: ${huntUrl}\n\nTwo good applications beat fifty. You've got this.\n\n` +
-    `You're getting this because you ticked the Monday email on your Comquat account. Stop these emails: ${links.stop}\n\n` +
-    `Comquat is part of The Com'mon People, run by Comquat Ventures UK Ltd.`;
+    `You're getting this because you ticked the Monday email on your Com’mon People account. Stop these emails: ${links.stop}\n\n` +
+    `The Com’mon People is run by Comquat Ventures UK Ltd.`;
   return {
     subject: week.length ? (first ? `Your two this week, ${first}` : "Your two this week") : "Which two this week?",
     html: shell("MONDAY", `<h1 style="font-size:24px;line-height:1.2;margin:0 0 14px">${week.length ? "Your two this week" : "Which two this week?"}</h1>` + html),

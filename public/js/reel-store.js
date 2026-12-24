@@ -1,7 +1,7 @@
 // The video highlights reel, kept in this browser on this device (Neil, 19 Dec 2026).
 //
 // New clips are saved in the browser's own storage (IndexedDB), the same as
-// keeping them on your phone. They only come to Comquat if the person presses
+// keeping them on your phone. They only come to The Com’mon People if the person presses
 // Save to my account on one (accounts/clips.js). Each account's clips are
 // labelled with its reelKey (from /api/account/me), so if two people share a
 // computer, neither sees the other's reel. Used by the guided recorder

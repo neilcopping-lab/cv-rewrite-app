@@ -1,4 +1,4 @@
--- Comquat accounts: your career file (Dec 2026).
+-- Com’mon People accounts: your career file (Dec 2026).
 --
 -- Paste this whole file into Supabase: SQL Editor -> New query -> Run.
 -- It is safe to run more than once.

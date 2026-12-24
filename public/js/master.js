@@ -1,4 +1,4 @@
-// The CV builder (master CV). Saves to the person's Comquat account as they
+// The CV builder (master CV). Saves to the person's Com’mon People account as they
 // type, shows the CV live beside the form, lets people talk instead of type,
 // and can write things up in the style they pick.
 (function () {
@@ -1047,7 +1047,7 @@
 
   // ---- Record your video -------------------------------------------------------------
   // 1. Record it: the camera (with the background blurred or swapped if they like),
-  //    all in the browser. 2. Style it: afterwards, the words and Comquat branding go
+  //    all in the browser. 2. Style it: afterwards, the words and our branding go
   //    on top, lined up with what they actually said. The picture never leaves the device.
   var STYLE_FILE = { plain: "my-pitch-video", pro: "my-pitch-video-professional", square: "my-pitch-video-linkedin", social: "my-pitch-video-socials" };
   var STYLE_NAME = { plain: "Just me", pro: "Professional", square: "LinkedIn square", social: "For your socials" };
@@ -1061,13 +1061,13 @@
   var recording = function () { return !!(camRec && camRec.state === "recording"); };
   var making = false;
   var vBg = "none";
-  var logoLight = new Image(); logoLight.src = "/img/comquat-logo-reversed.svg";
-  // Colourways from the Comquat palette: ink, leaf green, cream and kumquat orange,
+  var logoLight = new Image(); logoLight.src = "/img/tcp-logo-reversed.svg";
+  // Colourways from our palette: ink, leaf green, cream and kumquat orange,
   // plus the CV builder's bright purple and pink. The person picks one.
   var THEMES = (function () {
   var I = "#17191C", G = "#1F6B45", C = "#FFF3E2", O = "#FF9632", Wh = "#FFFFFF", P = "#7C3AED", K = "#E8467C", PL = "#F3ECFF";
   return {
-    kumquat: { name: "Comquat", dots: [I, G, O],
+    kumquat: { name: "The Com’mon People", dots: [I, G, O],
       card: { bg: "rgba(23,25,28,.9)", text: C, sub: "rgba(255,243,226,.88)", label: O, accent: G, tick: G, mark: C },
       s: { hook: [I, Wh], name: [I, O], role: [C, G], tag: [I, O], skill: [I, C], proof: [C, G], b1: [C, G], b2: [I, C] },
       bar: O, end: { pro: I, social: G, text: C, role: O, roleTag: [I, O], made: "rgba(255,243,226,.8)", logo: "light" },
@@ -1095,8 +1095,8 @@
   };
   })();
   var TH = function () { return THEMES[vt().theme] || THEMES.kumquat; };
-  var logoDark = new Image(); logoDark.src = "/img/comquat-logo.svg";
-  // On a light Comquat backdrop the corner logo goes dark; over a real room it stays light.
+  var logoDark = new Image(); logoDark.src = "/img/tcp-logo.svg";
+  // On a light our backdrop the corner logo goes dark; over a real room it stays light.
   var cornerLogo = function () { return vBg === "brand" && TH().end.logo === "dark" ? logoDark : logoLight; };
     var recording = function () { return !!(camRec && camRec.state === "recording"); };
   // The words on screen, saved with the 90 seconds notes.
@@ -1170,7 +1170,7 @@
     var w = h * img.naturalWidth / img.naturalHeight;
     x.drawImage(img, align === "right" ? X - w : align === "center" ? X - w / 2 : X, Y, w, h);
   }
-  // ---- the background: blur it, or the Comquat backdrop ----
+  // ---- the background: blur it, or our backdrop ----
   // Google's MediaPipe finds where the person is in each frame, in the browser.
   var seg = { obj: null, loading: false, busy: false, mask: null, failed: false };
   function segLoad() {
@@ -1346,7 +1346,7 @@
     }
   }
 
-  // The last two and a half seconds: name, the job, and Made with Comquat.
+  // The last two and a half seconds: name, the job, and Made with the tools.
   function endCard(x, W, H, t, brand) {
     var a = easeOut(t / 0.5), social = vStyle === "social";
     x.save(); x.globalAlpha = a;
@@ -1365,7 +1365,7 @@
     if (brand) {
       x.textAlign = "center"; x.font = "500 22px " + BODY; x.fillStyle = E.made;
       x.fillText("Made with", W / 2, H - (social ? 210 : 92));
-      drawLogo(x, E.logo === "dark" ? logoDark : logoLight, W / 2, H - (social ? 196 : 80), social ? 44 : 34, "center");
+      drawLogo(x, E.logo === "dark" ? logoDark : logoLight, W / 2, H - (social ? 196 : 80), social ? 84 : 64, "center");
     }
     x.restore();
   }
@@ -1831,7 +1831,7 @@
   // What the options are set to, so they can stay tucked away.
   function pvOpts() {
     var th = THEMES[vt().theme] || THEMES.kumquat;
-    $("pv-opt-now").textContent = "(" + [vLen === "short" ? "30 seconds" : "90 seconds", th.name + " colours", vBg === "blur" ? "blurred background" : vBg === "brand" ? "Comquat backdrop" : "", $("v-prompt-on").checked ? "teleprompter on" : ""].filter(Boolean).join(", ") + ")";
+    $("pv-opt-now").textContent = "(" + [vLen === "short" ? "30 seconds" : "90 seconds", th.name + " colours", vBg === "blur" ? "blurred background" : vBg === "brand" ? "Our backdrop" : "", $("v-prompt-on").checked ? "teleprompter on" : ""].filter(Boolean).join(", ") + ")";
   }
   $("v-opts-box").addEventListener("click", function () { setTimeout(pvOpts, 0); });
   $("v-opts-box").addEventListener("change", function () { setTimeout(pvOpts, 0); });
@@ -1935,7 +1935,7 @@
     document.body.classList.add("studio", "pitch");
     var feat = document.querySelector(".cq-head .cq-feat"); if (feat) feat.textContent = "Pitch video";
     applyJourney(); openBuilder();
-    $("hero-kicker").textContent = "Comquat pitch video";
+    $("hero-kicker").textContent = "pitch video";
     $("hero-title").textContent = "Your pitch video.";
     $("hero-lede").textContent = "Plan it, practise it, record it, style it and share it, one step at a time. Your video stays on your device.";
     var card = $("video-card");
@@ -2013,11 +2013,11 @@
         if (/[?&]studio=video\b/.test(location.search)) {
           document.body.classList.add("pitch");
           var feat0 = document.querySelector(".cq-head .cq-feat"); if (feat0) feat0.textContent = "Pitch video";
-          $("hero-kicker").textContent = "Comquat pitch video"; $("hero-title").textContent = "Your pitch video.";
+          $("hero-kicker").textContent = "pitch video"; $("hero-title").textContent = "Your pitch video.";
           $("hero-lede").textContent = "Plan it, practise it, record it, style it and share it, one step at a time. Your video stays on your device.";
           var card = $("signed-out");
           card.querySelector("h2").textContent = "Sign in to make your pitch video";
-          card.querySelector("p").textContent = "It comes free with a Comquat account, so your notes save as you go. Your video itself always stays on your device.";
+          card.querySelector("p").textContent = "It comes free with a Com’mon People account, so your notes save as you go. Your video itself always stays on your device.";
           card.querySelectorAll("a").forEach(function (a) { a.href = a.href.replace(/next=[^&]*/, "next=%2Fvideo"); });
         }
         return null;

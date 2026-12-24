@@ -1,4 +1,4 @@
-/* The guided intro video (19 Dec 2026). Pitch video red, in the one Comquat look
+/* The guided intro video (19 Dec 2026). Pitch video red, in the one our look
    (cq-look.css). Calm: one step on screen at a time, nothing moves unless the
    person presses something, and the countdown is plain numbers. */
 html body.lk.lk.lk.iv-page main{max-width:var(--w);margin:0 auto;padding:22px var(--pad) 60px}

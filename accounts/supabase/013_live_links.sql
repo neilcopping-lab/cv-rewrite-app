@@ -1,4 +1,4 @@
--- Comquat accounts: private links to a Live CV (Dec 2026).
+-- Com’mon People accounts: private links to a Live CV (Dec 2026).
 --
 -- Paste this whole file into Supabase: SQL Editor -> New query -> Run.
 -- It is safe to run more than once. Run 012 first if you haven't.

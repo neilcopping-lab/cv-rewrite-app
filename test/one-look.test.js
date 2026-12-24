@@ -22,11 +22,11 @@ test("every tool has a front page that leads to the tool, and Job Finder's stays
   assert.match(read("public/find-a-job.html"), /find-a-job\.js/); assert.match(read("public/js/find-a-job.js"), /if \(!j\.on\) location\.replace/);
 });
 
-test("one menu, one strip and the right footer on every page", () => {
+test("one menu and the right footer on every page", () => {
   const { execFileSync } = require("node:child_process");
   const out = execFileSync("python3", ["-B", "-c", "import sys,os;sys.argv=['x',os.path.join('..','none')];sys.path.insert(0,'scripts');import shared_parts as s\nfor root,f,foot,o in s.PAGES:\n  if root==s.HERE:\n    t=open(os.path.join(root,f),encoding='utf-8').read()\n    print(f, s.fit(t,foot,o)==t, t.count('class=\"cqh\"'), t.count('<footer'))"], { cwd: path.join(__dirname, ".."), encoding: "utf8" });
   for (const l of out.trim().split("\n")) assert.match(l, / True 1 1$/, l + ": run scripts/shared_parts.py");
 });
 test("names are the same everywhere: Privacy notice, Pitch video", () => {
-  for (const d of ["public", "accounts/public"]) for (const f of fs.readdirSync(path.join(__dirname, "..", d)).filter((x) => x.endsWith(".html"))) assert.doesNotMatch(read(d + "/" + f), /Privacy Policy|Pitch Video|Comquat Engines/, f);
+  for (const d of ["public", "accounts/public"]) for (const f of fs.readdirSync(path.join(__dirname, "..", d)).filter((x) => x.endsWith(".html"))) assert.doesNotMatch(read(d + "/" + f), /Privacy Policy|Pitch Video|Commercial Engines/, f);
 });

@@ -1,4 +1,4 @@
-/* The trusted adult's page for the Comquat Talent Showcase (lib/showcaseLink.js).
+/* The trusted adult's page for the Talent Showcase (lib/showcaseLink.js).
    Shows what the young person has asked to join. Only pressing Yes counts. */
 (function () {
   "use strict";
@@ -7,7 +7,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(text, bad) { msg.textContent = text || ""; msg.className = "msg" + (bad ? " bad" : ""); }
   function done(first) {
-    panel.innerHTML = '<h2>Thank you</h2><p>' + esc(first) + ' is now in the Comquat Talent Showcase. A partner recruitment agency near them will be in touch with them to arrange an interview.' +
+    panel.innerHTML = '<h2>Thank you</h2><p>' + esc(first) + ' is now in the Talent Showcase. A partner recruitment agency near them will be in touch with them to arrange an interview.' +
       '</p><p>If you change your mind, ' + esc(first) + ' can leave at any time from their account, and their card comes down straight away. If you have a worry, <a href="/safeguarding.html#report">tell us here</a>.</p>';
     panel.focus();
   }
@@ -17,7 +17,7 @@
     if (d.done) { done(first); return; }
     panel.innerHTML =
       '<h2>Hello ' + esc(String(d.adult || "").split(" ")[0]) + '</h2>' +
-      '<p>' + esc(first) + ' has asked to join the Comquat Talent Showcase, from The Com\'mon People. It puts job seekers in front of employers, through a partner recruitment agency near them.</p>' +
+      '<p>' + esc(first) + ' has asked to join the Talent Showcase, from The Com\'mon People. It puts job seekers in front of employers, through a partner recruitment agency near them.</p>' +
       '<h3>What happens</h3><ul class="sa-list">' +
       '<li>A recruiter at the agency interviews ' + esc(first) + ' and helps write their profile. You\'re welcome to sit in on the interview.</li>' +
       '<li>' + esc(first) + ' and the recruiter both check and sign off the profile before anyone sees it.</li>' +
@@ -29,7 +29,7 @@
       '<p>The agency follows its own safeguarding policy for 16 and 17 year olds. <a href="/safeguarding.html">How we keep young people safe</a> and our <a href="/privacy.html#showcase">privacy notice</a>.</p>' +
       '<form id="sa-form" novalidate>' +
       '<label class="check"><input type="checkbox" name="sitIn"' + (d.sitIn ? " checked" : "") + '> I\'d like to sit in on the interview</label>' +
-      '<label class="check"><input type="checkbox" name="yes" required> I\'m happy for ' + esc(first) + ' to join the Comquat Talent Showcase</label>' +
+      '<label class="check"><input type="checkbox" name="yes" required> I\'m happy for ' + esc(first) + ' to join the Talent Showcase</label>' +
       '<div class="row"><button class="btn" type="submit">Yes, I\'m happy for them to join</button></div></form>' +
       '<p class="small muted">Not happy, or don\'t know ' + esc(first) + '? Just close this page. Nothing happens without your yes.</p>';
     var f = document.getElementById("sa-form");

@@ -982,7 +982,7 @@ async function loadMarketing() {
 }
 
 // ── Accounts + credits ──
-// With Comquat accounts on, signing in happens on the account pages. Your work
+// With Com’mon People accounts on, signing in happens on the account pages. Your work
 // in progress is held on our server, so it's all still here when you come back.
 function goToAccount(mode) {
   const back = "/app.html?signin=ok";
@@ -1008,7 +1008,7 @@ function renderAccountBar() {
     st.innerHTML = "New here? Just start below - it's free, and you can sign in with your email when you're ready to download.";
     act.innerHTML = `<button class="btn ghost" id="topSigninToggle" style="padding:8px 12px">Sign in</button>`;
     const tt = $("#topSigninToggle");
-    if (tt && a.accountsOn) { st.innerHTML = "New here? Just start below, it's free. Sign in or create a free Comquat account when you're ready to download."; tt.onclick = () => goToAccount(); }
+    if (tt && a.accountsOn) { st.innerHTML = "New here? Just start below, it's free. Sign in or create a free Com’mon People account when you're ready to download."; tt.onclick = () => goToAccount(); }
     else if (tt) tt.onclick = () => { if (topBox) { topBox.classList.toggle("hidden"); const e = $("#topSigninEmail"); if (e && !topBox.classList.contains("hidden")) e.focus(); } };
   }
 }
@@ -1020,7 +1020,7 @@ function renderStep4Payment() {
   if (!a.signedIn) {
     if (signin && a.accountsOn && !signin.dataset.accounts) {
       signin.dataset.accounts = "1";
-      signin.innerHTML = '<strong>Sign in to download.</strong> Use your free Comquat account: one login for CV Rewrite and Interview Prep, with your documents kept in one place. Your CV is saved here while you sign in, so nothing is lost.' +
+      signin.innerHTML = '<strong>Sign in to download.</strong> Use your free Com’mon People account: one login for CV Rewrite and Interview Prep, with your documents kept in one place. Your CV is saved here while you sign in, so nothing is lost.' +
         '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn accent" type="button" id="acctSignin">Sign in</button><button class="btn ghost" type="button" id="acctSignup">Create a free account</button></div>';
       $("#acctSignin").onclick = () => goToAccount();
       $("#acctSignup").onclick = () => goToAccount("signup");

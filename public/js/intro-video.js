@@ -118,7 +118,7 @@
     var prof = el("a", "btn btn-primary", "See my reel on My profile"); prof.href = "/account/me.html#reel";
     var one = el("a", "btn btn-ghost", "Make one styled 90-second video"); one.href = "/video";
     acts.appendChild(prof); acts.appendChild(one); c.appendChild(acts);
-    c.appendChild(el("p", "small", "The styled video maker records your whole pitch in one go and adds Comquat colours, captions and a 30-second cut for socials."));
+    c.appendChild(el("p", "small", "The styled video maker records your whole pitch in one go and adds our colours, captions and a 30-second cut for socials."));
   }
 
   function go(id) {

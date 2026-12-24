@@ -1,5 +1,5 @@
 // My job search: the status on the account page, "I've got a job!", the
-// monthly check-in email, and the one-tap buttons in Comquat's emails.
+// monthly check-in email, and the one-tap buttons in our emails.
 //
 //   * Status is "looking" or "paused". Paused means "I've got a job": nothing
 //     is deleted, check-ins stop, and "I'm looking again" brings it all back.
@@ -87,15 +87,15 @@ function checkinEmail(name, links) {
       `<p style="margin:0 0 22px">${BTN(links.gotjob, "I've got a job!", "#E2611B")}</p>` +
       P(`Got a job? Brilliant. We'll pause your account and stop these emails. Your CV and documents stay put, ready for next time.`) +
       P(`Still looking? Your CV and documents are in your account whenever you need them: <a href="${ACCOUNT_URL()}" style="color:#1F6B45">sign in here</a>.`) +
-      `<p style="font-size:13px;line-height:1.5;color:#5B5F66;margin:18px 0 0">You're getting this because you ticked the monthly check-in on your Comquat account. <a href="${links.stop}" style="color:#5B5F66">Stop these emails</a>.</p>`
+      `<p style="font-size:13px;line-height:1.5;color:#5B5F66;margin:18px 0 0">You're getting this because you ticked the monthly check-in on your Com’mon People account. <a href="${links.stop}" style="color:#5B5F66">Stop these emails</a>.</p>`
     ),
     text:
       `${hi}\n\nIt's your monthly check-in. Just tap whichever fits. No forms, no sign-in.\n\n` +
       `Still looking: ${links.still}\nI've got a job!: ${links.gotjob}\n\n` +
       `Got a job? Brilliant. We'll pause your account and stop these emails. Your CV and documents stay put, ready for next time.\n\n` +
       `Your account: ${ACCOUNT_URL()}\n\n` +
-      `You're getting this because you ticked the monthly check-in on your Comquat account. Stop these emails: ${links.stop}\n\n` +
-      `Comquat is part of The Com'mon People, run by Comquat Ventures UK Ltd.`,
+      `You're getting this because you ticked the monthly check-in on your Com’mon People account. Stop these emails: ${links.stop}\n\n` +
+      `The Com’mon People is run by Comquat Ventures UK Ltd.`,
   };
 }
 
@@ -214,7 +214,7 @@ async function perform(admin, userId, action) {
 const PAGES = {
   still: { ask: "Still looking?", sub: "Thanks for letting us know. We'll check in again in a month.", button: "Yes, I'm still looking",
     done: "Got it. We'll check in again in a month. Good luck out there.", },
-  gotjob: { ask: "You've got a job?", sub: "Brilliant. We'll pause your account: the monthly check-ins stop, and your CV and documents stay put for next time. Any other Comquat emails you've ticked carry on until you untick them.", button: "Yes, pause my account",
+  gotjob: { ask: "You've got a job?", sub: "Brilliant. We'll pause your account: the monthly check-ins stop, and your CV and documents stay put for next time. Any other emails you've ticked carry on until you untick them.", button: "Yes, pause my account",
     done: "Congratulations! Your account is paused and the check-ins have stopped. When you're looking again, sign in and press I'm looking again.", },
   stopcheckin: { ask: "Stop the monthly check-in?", sub: "You won't get the monthly check-in email any more. Your account and everything in it stay as they are.", button: "Yes, stop these emails",
     done: "Done. No more check-ins. You can switch them back on from your account page whenever you like.", },
@@ -225,10 +225,10 @@ const PAGES = {
 };
 function page(title, inner) {
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)} | Comquat</title>
+<meta name="robots" content="noindex"><title>${esc(title)} | The Com’mon People</title>
 <link rel="stylesheet" href="/account/fresh.css"><link rel="stylesheet" href="/account/account.css"></head>
 <body><main class="narrow" style="padding-top:40px"><section class="card one-tap">
-<p><img src="/img/comquat-logo-email.png" width="150" height="39" alt="Comquat"></p>${inner}</section></main></body></html>`;
+<p><img src="/img/tcp-logo-email.png" width="133" height="50" alt="The Com’mon People"></p>${inner}</section></main></body></html>`;
 }
 function askPage(token, action) {
   const p = PAGES[action];

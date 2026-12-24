@@ -41,7 +41,7 @@ test("the AI is told a gap on the CV isn't a gap in the person, and to ignore wh
 });
 test("the app: its own name, colour and icons, all there; nothing personal kept on the phone", () => {
   const m = JSON.parse(read("public/manifest-jobseekers.webmanifest"));
-  assert.equal(m.theme_color, "#FF5C93"); assert.equal(m.name, "Comquat for Job Seekers");
+  assert.equal(m.theme_color, "#FF5C93"); assert.equal(m.name, "The Com'mon People");
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(root, "public", i.src.split("?")[0])), i.src);
   const files = read("public/sw.js").match(/FILES = (\[.*?\])/)[1]; assert.doesNotMatch(files, /api|account|app\.html|jobseekers\.html/);
   for (const f of JSON.parse(files)) assert.ok(fs.existsSync(path.join(root, "public", f)), f);

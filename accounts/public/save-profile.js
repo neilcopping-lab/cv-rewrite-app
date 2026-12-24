@@ -1,4 +1,4 @@
-// Save a profile from Comquat for Recruiters into the signed-in person's
+// Save a profile from Commercial for Recruiters into the signed-in person's
 // account. The link carries a one-time key (t). Nothing is saved until the
 // person presses Save.
 (function () {

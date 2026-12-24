@@ -1,4 +1,4 @@
-// The Comquat Talent Showcase box on My profile (lib/showcaseLink.js; Neil, 19 Dec 2026).
+// The Talent Showcase box on My profile (lib/showcaseLink.js; Neil, 19 Dec 2026).
 // Hidden until the showcase is switched on. Everything goes on the page as text.
 (function () {
   "use strict";
