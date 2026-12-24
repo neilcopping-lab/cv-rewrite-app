@@ -18,7 +18,7 @@ def menu(signin=f"{CV}/account/", out=False, logo="/img/tcp-logo.svg"):
 
 def links(items): return "".join(f'<a href="{h}">{t}</a>' for t, h in items)
 TOOLS = [("Beyond the Obvious", f"{CT}/beyond-the-obvious.html"), ("Interview Prep", f"{CT}/interview-prep.html"), ("CV Rewrite", f"{CT}/cv-rewrite.html"), ("CV Builder", f"{CT}/cv-builder.html"), ("Pitch video", f"{CT}/pitch-video.html"), ("All five tools", f"{CT}/"), ("My account", f"{CV}/account/me.html")]
-ABOUT = [("About", f"{CT}/about.html"), ("Our AI promise", f"{CT}/ai-promise.html"), ("FAQs", f"{CT}/faqs.html"), ("The Com'mon People", CP), ("Free Field Guides", f"{CP}/guides"), ("Book a coaching call", "https://cal.com/the-common-people.com/interviewcoaching")]
+ABOUT = [("About", f"{CT}/about.html"), ("Our AI promise", f"{CT}/ai-promise.html"), ("FAQs", f"{CT}/faqs.html"), ("The Com'mon People", CP), ("Free Field Guides", f"{CP}/guides")]
 SAFE = f"{CV}/safeguarding.html"
 def full(): return f'''<footer class="cqf"><div class="cqf-in">
 <div class="cqf-cols">
@@ -35,7 +35,7 @@ def full(): return f'''<footer class="cqf"><div class="cqf-in">
 <nav aria-label="Policies">{links([("All our policies", CP + "/policies"), ("Privacy notice", "/privacy.html"), ("Terms", CV + "/terms.html"), ("Keeping you safe", SAFE), ("Accessibility", CP + "/accessibility"), ("Our AI promise", CT + "/ai-promise.html")])}</nav></div>
 </div></footer>'''
 def short(): return f'''<footer class="cqf cqf-short"><div class="cqf-in"><span>&copy; 2026 <a href="{CP}">The Com’mon People</a>. Run by Comquat Ventures UK Ltd.</span>
-<nav aria-label="Help and policies">{links([("Privacy notice", "/privacy.html"), ("Terms", CV + "/terms.html"), ("Keeping you safe", SAFE), ("Report a concern", SAFE + "#report"), ("Accessibility", CP + "/accessibility"), ("Book a coaching call", "https://cal.com/the-common-people.com/interviewcoaching")])}</nav></div></footer>'''
+<nav aria-label="Help and policies">{links([("Privacy notice", "/privacy.html"), ("Terms", CV + "/terms.html"), ("Keeping you safe", SAFE), ("Report a concern", SAFE + "#report"), ("Accessibility", CP + "/accessibility")])}</nav></div></footer>'''
 
 def prep_in(p): return f"{CV}/account/?next=https%3A%2F%2Fprep.the-common-people.com%2F{p}"
 A, P = "accounts/public/", "public/"

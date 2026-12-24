@@ -751,7 +751,7 @@
     });
     var sg = $("stand-grid"); sg.textContent = "";
     DESIGNS.standout.forEach(function (d) {
-      var c = el("button", { type: "button", class: "fcard" + (d.id === id ? " sel" : ""), title: d.description }, [el("img", { src: "/img/thumbs/" + d.id + ".png?v=20261224w", alt: "", loading: "lazy" }), el("span", { text: d.name })]);
+      var c = el("button", { type: "button", class: "fcard" + (d.id === id ? " sel" : ""), title: d.description }, [el("img", { src: "/img/thumbs/" + d.id + ".png?v=20261224x", alt: "", loading: "lazy" }), el("span", { text: d.name })]);
       c.addEventListener("click", function () { pick(d.id); });
       sg.appendChild(c);
     });

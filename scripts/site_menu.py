@@ -21,8 +21,7 @@ def dd(key, label, rows, here): return f'<div class="cqh-dd{" here" if here == k
 def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + "/", logo="/img/tcp-logo.svg", pill="", side="", extra="", rel=""):
     f = lambda items: "".join(row(*i) for i in items)
     cur = lambda k: ' aria-current="page"' if here == k else ""
-    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "All the free tools", "One free account", CT + "/") + \
-        row("#17191C", "Book a coaching call", "One to one with Neil", "https://cal.com/the-common-people.com/interviewcoaching", ' target="_blank" rel="noopener"')
+    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "All the free tools", "One free account", CT + "/")
     btn = button if isinstance(button, str) else f'<a class="cqh-signin" href="{button[1]}"{button[2] if len(button) > 2 else ""}>{button[0]}</a>'
     p = f'<span class="cqh-pill">{pill}</span>' if pill else ""
     h = f'''<header class="cqh" data-side="{side}"><div class="cqh-in">
