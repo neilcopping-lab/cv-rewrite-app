@@ -8,13 +8,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from site_menu import menu as site_menu
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREP = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "interview-prep-app-v2")
-CT, CP, CV = "https://comquat-talent.com", "https://the-common-people.com", "https://cv.the-common-people.com"
+CT, CP, CV = "https://the-common-people.com/tools", "https://the-common-people.com", "https://cv.the-common-people.com"
 STRIP = ''  # one menu on every site since 24 Dec 2026, so the strip above it has gone
 
 def menu(signin=f"{CV}/account/", out=False, logo="/img/tcp-logo.svg"):
     last = ('<button class="cqh-signin" type="button" id="signout">Sign out</button>' if out else
             f'<a class="cqh-signin" href="{signin}" data-account-link>Sign in</a>')
-    return site_menu('tools', last, CT + '/', logo, side='seekers')
+    return site_menu('tools', last, CP + '/', logo, side='seekers')
 
 def links(items): return "".join(f'<a href="{h}">{t}</a>' for t, h in items)
 TOOLS = [("Beyond the Obvious", f"{CT}/beyond-the-obvious.html"), ("Interview Prep", f"{CT}/interview-prep.html"), ("CV Rewrite", f"{CT}/cv-rewrite.html"), ("CV Builder", f"{CT}/cv-builder.html"), ("Pitch video", f"{CT}/pitch-video.html"), ("All five tools", f"{CT}/"), ("My account", f"{CV}/account/me.html")]

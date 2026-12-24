@@ -1,7 +1,7 @@
 """The one menu: the same five items on every Com'mon People site and app (24 Dec 2026).
 menu(here, button, home, logo, pill) returns the <header class="cqh">.
 here: read | loudspeaker | tools | commercial | about | "" ; button: (label, link) or raw HTML."""
-CP, CT, REC, BD = "https://the-common-people.com", "https://comquat-talent.com", "https://recruiters.the-common-people.com", "https://comquatsales.com"
+CP, CT, REC = "https://the-common-people.com", "https://the-common-people.com/tools", "https://recruiters.the-common-people.com"
 CARET = '<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
 READ = [("#FF8A1F", "Field Guides", "How to get the job, step by step", CP + "/guides"),
         ("#1F6B45", "Dispatches", "Opinion and research, with sources", CP + "/dispatches"),
@@ -14,8 +14,8 @@ TOOLS = [("#E6FF1A", "Beyond the Obvious", "Not sure what's next?", CT + "/beyon
          ("#1F6B45", "Interview Prep", "I've got an interview", CT + "/interview-prep.html"),
          ("#CF2138", "Pitch video", "Introduce yourself on video", CT + "/pitch-video.html")]
 COMM = [("#5B21B6", "For recruiters", "One CRM, with engines built in", REC + "/"),
-        ("#17468F", "For BD teams", "Know them before you call", BD + "/"),
-        ("#1F4D2E", 'For education <span class="cqh-soon">Soon</span>', "For colleges and training providers", BD + "/education")]
+        ("#17468F", "For BD teams", "Know them before you call", REC + "/business-development"),
+        ("#1F4D2E", 'For education <span class="cqh-soon">Soon</span>', "For colleges and training providers", REC + "/education")]
 def row(c, n, w, h, x=""): return f'<a href="{h}"{x}><span class="dot" style="background:{c}"></span><span><b>{n}</b><small>{w}</small></span></a>'
 def dd(key, label, rows, here): return f'<div class="cqh-dd{" here" if here == key else ""}"><button type="button" aria-expanded="false">{label} {CARET}</button><div class="cqh-panel">{rows}</div></div>'
 def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + "/", logo="/img/tcp-logo.svg", pill="", side="", extra="", rel=""):
