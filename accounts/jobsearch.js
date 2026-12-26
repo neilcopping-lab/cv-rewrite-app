@@ -95,7 +95,7 @@ function checkinEmail(name, links) {
       `Got a job? Brilliant. We'll pause your account and stop these emails. Your CV and documents stay put, ready for next time.\n\n` +
       `Your account: ${ACCOUNT_URL()}\n\n` +
       `You're getting this because you ticked the monthly check-in on your Com’mon People account. Stop these emails: ${links.stop}\n\n` +
-      `The Com’mon People is run by Comquat Ventures UK Ltd.`,
+      `The Com’mon People is run by Neil Copping.`,
   };
 }
 
