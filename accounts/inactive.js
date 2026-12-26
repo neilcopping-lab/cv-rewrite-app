@@ -72,7 +72,7 @@ function warningEmail(name, closeOn, keepUrl, final) {
       (final ? "" : `Yours will close on ${date}, and everything in it will be deleted, including your CV and any saved CVs, cover letters and prep reports.\n\n`) +
       `Want to keep it? Use this link. No need to sign in: ${keep}\n\n` +
       `Happy for it to go? You don't need to do anything. If you'd like a copy of your CV and documents first, sign in and use Download my data: ${DATA_URL}\n\n` +
-      `The Com’mon People is run by Comquat Ventures UK Ltd.`,
+      `The Com’mon People is run by Neil Copping.`,
   };
 }
 
@@ -89,7 +89,7 @@ function closedEmail(name) {
     ),
     text:
       `${hi}\n\nAs we said in our last two emails, your Com’mon People account hadn't been used for 12 months, so we've closed it and deleted everything in it, including your CV and saved documents. We've also taken you off the emails you'd ticked.\n\n` +
-      `You're always welcome back. You can make a new free account whenever you like: ${SIGNUP_URL}\n\nThe Com’mon People is run by Comquat Ventures UK Ltd.`,
+      `You're always welcome back. You can make a new free account whenever you like: ${SIGNUP_URL}\n\nThe Com’mon People is run by Neil Copping.`,
   };
 }
 

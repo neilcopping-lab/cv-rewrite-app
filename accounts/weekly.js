@@ -70,7 +70,7 @@ function weeklyEmail(name, jobs, links, now = Date.now()) {
     `<p style="font-size:13px;line-height:1.5;color:#5B5F66;margin:18px 0 0">You're getting this because you ticked the Monday email on your Com’mon People account. <a href="${links.stop}" style="color:#5B5F66">Stop these emails</a>.</p>`;
   text += `${button}: ${huntUrl}\n\nTwo good applications beat fifty. You've got this.\n\n` +
     `You're getting this because you ticked the Monday email on your Com’mon People account. Stop these emails: ${links.stop}\n\n` +
-    `The Com’mon People is run by Comquat Ventures UK Ltd.`;
+    `The Com’mon People is run by Neil Copping.`;
   return {
     subject: week.length ? (first ? `Your two this week, ${first}` : "Your two this week") : "Which two this week?",
     html: shell("MONDAY", `<h1 style="font-size:24px;line-height:1.2;margin:0 0 14px">${week.length ? "Your two this week" : "Which two this week?"}</h1>` + html),

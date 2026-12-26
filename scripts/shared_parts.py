@@ -30,11 +30,11 @@ def full(): return f'''<footer class="cqf"><div class="cqf-in">
 </div>
 <div class="cqf-contact"><div><b>Questions or worries</b><a href="mailto:customer.service@the-common-people.com">customer.service@the-common-people.com</a><br>A real person will reply.</div>
 <div><b>Anything about your data</b><a href="mailto:privacy@the-common-people.com">privacy@the-common-people.com</a></div>
-<div><b>Registered office</b>Comquat Ventures UK Ltd, 102 Stevenage Road, Hitchin, SG4 9DQ</div></div>
-<div class="cqf-end"><span>&copy; 2026 Comquat Ventures UK Ltd. Registered in England and Wales, company number 17581616.</span>
+<div><b>Address</b>Neil Copping, 102 Stevenage Road, Hitchin, SG4 9DQ</div></div>
+<div class="cqf-end"><span>&copy; 2026 Neil Copping, trading as The Com'mon People.</span>
 <nav aria-label="Policies">{links([("All our policies", CP + "/policies"), ("Privacy notice", "/privacy.html"), ("Terms", CV + "/terms.html"), ("Keeping you safe", SAFE), ("Accessibility", CP + "/accessibility"), ("Our AI promise", CT + "/ai-promise.html")])}</nav></div>
 </div></footer>'''
-def short(): return f'''<footer class="cqf cqf-short"><div class="cqf-in"><span>&copy; 2026 <a href="{CP}">The Com’mon People</a>. Run by Comquat Ventures UK Ltd.</span>
+def short(): return f'''<footer class="cqf cqf-short"><div class="cqf-in"><span>&copy; 2026 <a href="{CP}">The Com’mon People</a>. Run by Neil Copping.</span>
 <nav aria-label="Help and policies">{links([("Privacy notice", "/privacy.html"), ("Terms", CV + "/terms.html"), ("Keeping you safe", SAFE), ("Report a concern", SAFE + "#report"), ("Accessibility", CP + "/accessibility")])}</nav></div></footer>'''
 
 def prep_in(p): return f"{CV}/account/?next=https%3A%2F%2Fprep.the-common-people.com%2F{p}"
