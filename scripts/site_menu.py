@@ -13,9 +13,6 @@ TOOLS = [("#E6FF1A", "Beyond the Obvious", "Not sure what's next?", CT + "/beyon
          ("#7C3AED", "CV Builder", "One full CV, built from scratch", CT + "/cv-builder.html"),
          ("#1F6B45", "Interview Prep", "I've got an interview", CT + "/interview-prep.html"),
          ("#CF2138", "Pitch video", "Introduce yourself on video", CT + "/pitch-video.html")]
-COMM = [("#5B21B6", "For recruiters", "One CRM, with engines built in", REC + "/"),
-        ("#17468F", "For BD teams", "Know them before you call", REC + "/business-development"),
-        ("#1F4D2E", 'For education <span class="cqh-soon">Soon</span>', "For colleges and training providers", REC + "/education")]
 def row(c, n, w, h, x=""): return f'<a href="{h}"{x}><span class="dot" style="background:{c}"></span><span><b>{n}</b><small>{w}</small></span></a>'
 def dd(key, label, rows, here): return f'<div class="cqh-dd{" here" if here == key else ""}"><button type="button" aria-expanded="false">{label} {CARET}</button><div class="cqh-panel">{rows}</div></div>'
 def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + "/", logo="/img/tcp-logo.svg", pill="", side="", extra="", rel=""):
@@ -31,7 +28,7 @@ def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + 
 {dd("read", "Read", f(READ), here)}
 <a href="{CP}/loudspeaker"{cur("loudspeaker")}>Loudspeaker</a>
 {dd("tools", "Free tools", tools, here)}
-{dd("commercial", "Commercial", f(COMM), here)}
+<a href="{REC}/"{cur("commercial")}>Free for recruiters</a>
 <a href="{CP}/about"{cur("about")}>About</a>
 <a class="cqh-app" href="{CP}/get-the-app">Get the apps</a>
 {btn}
