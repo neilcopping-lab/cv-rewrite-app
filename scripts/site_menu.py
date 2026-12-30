@@ -13,12 +13,17 @@ TOOLS = [("#E6FF1A", "Beyond the Obvious", "Not sure what's next?", CT + "/beyon
          ("#7C3AED", "CV Builder", "One full CV, built from scratch", CT + "/cv-builder.html"),
          ("#1F6B45", "Interview Prep", "I've got an interview", CT + "/interview-prep.html"),
          ("#CF2138", "Pitch video", "Introduce yourself on video", CT + "/pitch-video.html")]
+RECT = [("#7C3AED", "Your own website", "Your name, your look, your jobs", REC + "/#website"),
+       ("#5B21B6", "CRM", "Clients, jobs and every conversation", REC + "/#crm"),
+       ("#FF6A00", "Candidate Engine", "Interviews into profiles clients read", REC + "/#candidate-engine"),
+       ("#1F6B45", "Opportunity Engine", "Who's hiring in your patch", REC + "/#opportunity-engine")]
 def row(c, n, w, h, x=""): return f'<a href="{h}"{x}><span class="dot" style="background:{c}"></span><span><b>{n}</b><small>{w}</small></span></a>'
 def dd(key, label, rows, here): return f'<div class="cqh-dd{" here" if here == key else ""}"><button type="button" aria-expanded="false">{label} {CARET}</button><div class="cqh-panel">{rows}</div></div>'
 def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + "/", logo="/img/tcp-logo.svg", pill="", side="", extra="", rel=""):
     f = lambda items: "".join(row(*i) for i in items)
     cur = lambda k: ' aria-current="page"' if here == k else ""
-    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "All the free tools", "One free account", CT + "/")
+    tools = f(TOOLS) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "All the free tools", "One free account", CT + "/") + row("#17191C", "Talk it through with Neil", "£45 for half an hour", CP + "/book-a-call")
+    rect = f(RECT) + "<hr>" + row("linear-gradient(120deg,#FFB547,#FF6A00,#F25C54)", "Going out on your own?", "See everything you get, free", REC + "/") + row("#17191C", "Talk it through with Neil", "£45 for half an hour", CP + "/book-a-call")
     btn = button if isinstance(button, str) else f'<a class="cqh-signin" href="{button[1]}"{button[2] if len(button) > 2 else ""}>{button[0]}</a>'
     p = f'<span class="cqh-pill">{pill}</span>' if pill else ""
     h = f'''<header class="cqh" data-side="{side}"><div class="cqh-in">
@@ -27,8 +32,8 @@ def menu(here="", button=("Get The Loudspeaker", CP + "/#subscribe"), home=CP + 
 <nav class="cqh-menu" id="cqh-menu" aria-label="Main">
 {dd("read", "Read", f(READ), here)}
 <a href="{CP}/loudspeaker"{cur("loudspeaker")}>Loudspeaker</a>
-{dd("tools", "Free tools", tools, here)}
-<a href="{REC}/"{cur("commercial")}>Free for recruiters</a>
+{dd("tools", "Free tools for job seekers", tools, here)}
+{dd("commercial", "Free tools for recruiters", rect, here)}
 <a href="{CP}/about"{cur("about")}>About</a>
 <a class="cqh-app" href="{CP}/get-the-app">Get the apps</a>
 {btn}
